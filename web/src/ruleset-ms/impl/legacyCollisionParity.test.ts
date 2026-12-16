@@ -4,6 +4,22 @@ import { advanceMsInteractiveSession, createMsInteractiveSession } from "@rulese
 import { createCell, createEmptyCells, createLevel, createRequest, pos } from "@ruleset-ms/impl/testSupport";
 
 describe("MS legacy stacked occupancy", () => {
+  it.each([
+    [T.Key_Red, "keys", 0],
+    [T.Boots_Slide, "boots", 1],
+  ] as const)("collects item %i and collides with the actor underneath it", (item, slot, index) => {
+    const cells = createEmptyCells();
+    const start = pos(4, 4);
+    cells[start] = createCell(start, msCreatureTile(T.Chip, D.east));
+    cells[start + 1] = createCell(start + 1, item, msCreatureTile(T.Tank, D.north));
+    const session = createMsInteractiveSession(createRequest(), createLevel({ cells }));
+    const next = advanceMsInteractiveSession(session, D.east);
+    expect(next.state.internal.chipPos).toBe(start + 1);
+    expect(next.state.engine.inventory[slot][index]).toBe(1);
+    expect(next.state.internal.chipStatus).toBe("collided");
+    expect(next.state.engine.status).toBe("failed");
+  });
+
   it("lets the converging block leave as a Chip sprite while the player waits for input", () => {
     const cells = createEmptyCells();
     const start = pos(4, 4);
@@ -145,6 +161,23 @@ describe("MS block entry", () => {
 });
 
 describe("MS creature movement parity", () => {
+  it.each([
+    [T.Empty, true],
+    [T.Gravel, false],
+  ] as const)("hides a stalled duplicate tank only on passable terrain %i", (floor, hidden) => {
+    const cells = createEmptyCells();
+    const source = pos(5, 4);
+    cells[pos(1, 1)] = createCell(pos(1, 1), msCreatureTile(T.Chip, D.east));
+    cells[source] = createCell(source, msCreatureTile(T.Tank, D.east), floor);
+    const level = createLevel({ cells, creaturePositions: [source, source] });
+    let session = createMsInteractiveSession(createRequest(), level);
+    for (let tick = 0; tick <= 4; tick++) session = advanceMsInteractiveSession(session, D.none);
+    expect(session.state.internal.creatures[1]).toMatchObject({ pos: source, hasMoved: true, hidden: false });
+    for (let tick = 5; tick <= 8; tick++) session = advanceMsInteractiveSession(session, D.none);
+    expect(session.state.internal.creatures[0]!.pos).toBe(source + 2);
+    expect(session.state.internal.creatures[1]).toMatchObject({ pos: source, hidden });
+  });
+
   it("restores a blocked creature's sprite when a duplicate list entry vacates the same tile", () => {
     const cells = createEmptyCells();
     const source = pos(5, 4);

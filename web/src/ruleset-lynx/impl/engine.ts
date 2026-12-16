@@ -973,14 +973,7 @@ interface LynxRuntimeState {
       ttl: number;
     }>;
   };
-  chipRuntime: {
-    chipTeleported: boolean;
-    chipSlideToken: boolean;
-    chipIgnoreIceFromAir?: boolean;
-    couldntMove: boolean;
-    trapReleaseCantMoveThisTick: boolean;
-    lastRandomSlideDir: number;
-  };
+  chipRuntime: LynxChipRuntimeState;
   portableTools: LynxPortableToolStateStore;
   statefulActors: LynxStatefulActorRuntimeState;
   nextActorSerial: number;
@@ -1000,6 +993,7 @@ interface LynxVisualRuntimeState {
 
 interface LynxChipRuntimeState {
   chipTeleported: boolean;
+  chipStuck?: boolean;
   chipSlideToken: boolean;
   chipIgnoreIceFromAir?: boolean;
   couldntMove: boolean;
@@ -1971,7 +1965,8 @@ function createLynxPostMoveContext(
         endGameAnimationFrame,
       ),
     chipMovementSpeed: (floorId: number, moveKind: LynxMoveKind = "planar") =>
-      lynxChipMovementSpeed(state, floorId, moveKind),
+      // Legacy continuemovement leaves even a later forced exit at moving=8.
+      lynxChipRuntime(state).chipStuck ? 0 : lynxChipMovementSpeed(state, floorId, moveKind),
     springTrap: (pos: number) => {
       springLynxTrap(state, level, actors, pos);
     },
@@ -2240,6 +2235,7 @@ function probeLynxChipMoveDirection(
   actors: LynxRuntimeActor[],
   chipPos: number,
   dir: number,
+  mode: "probe" | "attempt" = "probe",
 ) {
   const chipTeleported = lynxChipRuntime(state).chipTeleported;
   return probeLynxChipMoveDirectionWithContext(
@@ -2257,18 +2253,21 @@ function probeLynxChipMoveDirection(
       interactionOutcome: (target) => lynxActorInteractionOutcome(MS_TILE.Chip, target),
       allowCollisionEntry: (target, interaction) =>
         chipTeleported && lynxTeleportExitCollisionAllowsEntry(state, target, interaction),
-      canPushBlock: (block, probeDir) =>
-        !block.hidden &&
-        block.moving <= 0 &&
-        (!block.deferPush || chipTeleported) &&
-        canLynxRuntimeActorStartMovement(
+      canPushBlock: (block, probeDir) => {
+        if (block.hidden || block.moving > 0 || (block.deferPush && !chipTeleported)) return false;
+        const canPush = canLynxRuntimeActorStartMovement(
           state,
           level,
           actors,
           block,
           probeDir,
           isLynxHeldOpenTrapBlock(state, level, actors, block),
-        ),
+        );
+        // canpushblock turns a stationary block even on a failed diagonal leg.
+        // On a closed trap this direction determines the next release.
+        if (mode === "attempt" && !canPush && block.id === MS_TILE.Block) block.dir = probeDir;
+        return canPush;
+      },
     },
     dir,
   );
@@ -2399,6 +2398,7 @@ function pendingLynxChipPushInputCode(
   if (lynxChipRuntime(state).chipTeleported) {
     return chipDir;
   }
+  if (lynxChipRuntime(state).chipStuck) return 0;
 
   return queuedChipInputCode || queuedReplayInputCode || currentInputCode;
 }
@@ -2535,7 +2535,7 @@ function resolveLynxChipInputForCurrentState(
 ): number {
   return resolveLynxChipInputDirection(chipDir, inputCode, {
     probeMove: (dir) => {
-      const probe = probeLynxChipMoveDirection(state, level, actors, chipPos, dir);
+      const probe = probeLynxChipMoveDirection(state, level, actors, chipPos, dir, "attempt");
       if (probe.pushBlockPos !== null && queuePendingLynxBlockPush(state, level, actors, probe.pushBlockPos, dir)) {
         onQueuedPush?.();
       }
@@ -2759,6 +2759,9 @@ function getLynxChipForcedMove(
     chipRuntime.chipTeleported = false;
     return { dir: chipDir, discardInput: true };
   }
+  if (chipRuntime.chipStuck) {
+    return { dir: 0, discardInput: true };
+  }
   if (isLynxSlide(floorId)) {
     return hasLynxBoots(context.state, MS_TILE.Boots_Slide)
       ? { dir: 0, discardInput: false }
@@ -2924,6 +2927,13 @@ function createLynxTeleportContext(state: EngineState, level: LynxLevel, actors:
     markChipTeleported: () => {
       lynxChipRuntime(state).chipTeleported = true;
       state.soundEffects |= 1 << LYNX_SOUND.Teleporting;
+    },
+    markChipStuck: () => {
+      // In classic Lynx a failed search latches until restart. Teleport
+      // resolution still retries every stationary tick in the same facing.
+      if (level.lynxProfile !== "extended" && (level.layers?.length ?? 1) === 1) {
+        lynxChipRuntime(state).chipStuck = true;
+      }
     },
     settleChipTeleportDrop: (originPos, originZ) =>
       settleLynxPrimedToolDrop(

@@ -14,6 +14,21 @@ function createChipInventory() {
 }
 
 describe("lynx actorCollections", () => {
+  it.each([MS_TILE.Key_Red, MS_TILE.Key_Blue, MS_TILE.Key_Yellow, MS_TILE.Key_Green])(
+    "wraps Chip's 256th key of color %i while keeping other colors",
+    (tile) => {
+      const inventory = createChipInventory();
+      inventory.keys.fill(254);
+      const { index } = collectLynxActorTile(MS_TILE.Chip, inventory, tile);
+      expect(inventory.keys[index!]).toBe(255);
+      expect(collectLynxActorTile(MS_TILE.Chip, inventory, tile).collected).toBe(true);
+      expect(inventory.keys[index!]).toBe(0);
+      expect(inventory.keys.filter((count) => count === 254)).toHaveLength(3);
+      collectLynxActorTile(MS_TILE.Chip, inventory, tile);
+      expect(inventory.keys[index!]).toBe(1);
+    },
+  );
+
   it("projects the shared chip inventory as the chip actor owner", () => {
     const inventory = createChipInventory();
     const owner = projectLynxActorInventoryOwner(MS_TILE.Chip, inventory);

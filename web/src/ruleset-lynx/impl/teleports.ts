@@ -29,6 +29,7 @@ export interface LynxTeleportContext {
   claimedChipTeleportExitIsValid(exitPos: number, dir: number): boolean;
   canActorExitTeleport(actor: LynxTeleportActor): boolean;
   markChipTeleported(): void;
+  markChipStuck(): void;
   settleChipTeleportDrop(originPos: number, originZ: number): void;
   recordActorTeleport?(actor: LynxTeleportActor, originPos: number, destinationPos: number): void;
 }
@@ -88,6 +89,7 @@ export function resolveLynxChipTeleport(
   });
 
   if (!destination.teleported) {
+    context.markChipStuck();
     return chipPos;
   }
 
