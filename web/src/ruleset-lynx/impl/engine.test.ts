@@ -1560,6 +1560,22 @@ describe("runLynxInputTrace", () => {
     expect(trace.steps[5]?.soundEffects).toBe(1 << 14);
   });
 
+  it("keeps Chip facing the direction of travel on an ice corner with skates", () => {
+    const level = createLevel([
+      createCell(33, msCreatureTile(MS_TILE.Chip, MS_DIRECTION.east), MS_TILE.Empty),
+      createCell(34, MS_TILE.Boots_Ice, MS_TILE.Empty),
+      createCell(35, MS_TILE.IceWall_Northwest, MS_TILE.Empty),
+      createCell(3, MS_TILE.Empty, MS_TILE.Empty),
+    ]);
+    const start = createLynxInteractiveSession(createRequest(), level);
+    const withSkates = advanceLynxTicks(start, 4, MS_DIRECTION.east);
+    const onCorner = advanceLynxTicks(withSkates, 4, MS_DIRECTION.east);
+
+    expect(onCorner.chipPos).toBe(35);
+    expect(onCorner.chipMoving).toBe(0);
+    expect(onCorner.chipDir).toBe(MS_DIRECTION.east);
+  });
+
   it("turns on an ice wall after movement completes", () => {
     const level = createLevel([
       createCell(33, msCreatureTile(MS_TILE.Chip, 8), MS_TILE.Empty),
@@ -2177,6 +2193,33 @@ describe("runLynxInputTrace", () => {
     expect(releasedBall?.moving).toBe(6);
     expect(buttonBlock?.moving).toBe(0);
     expect(buttonBlock?.stateFlags).toContain("dormant");
+  });
+
+  it.each([
+    { trap: 65, landing: 97, input: MS_DIRECTION.south | MS_DIRECTION.east, chip: 34 },
+    { trap: 34, landing: 35, input: MS_DIRECTION.south | MS_DIRECTION.east, chip: 65 },
+    { trap: 65, landing: 97, input: MS_DIRECTION.south, chip: 65 },
+  ])("probes a trapped block at $trap before release for input $input", ({ trap, landing, input, chip }) => {
+    const button = 30;
+    const trace = runLynxInputTraceDebug(
+      { seriesFile: "intro-lynx.dac", levelNumber: 1, ruleset: "Lynx" },
+      createLevel(
+        [
+          createCell(button, MS_TILE.Block_Static, MS_TILE.Button_Brown),
+          createCell(33, msCreatureTile(MS_TILE.Chip, MS_DIRECTION.south), MS_TILE.Empty),
+          createCell(trap, MS_TILE.Block_Static, MS_TILE.Beartrap),
+          createCell(trap === 65 ? 34 : 65, MS_TILE.Empty, MS_TILE.Empty),
+          createCell(landing, MS_TILE.Empty, MS_TILE.Empty),
+        ],
+        undefined,
+        { traps: [{ from: button, to: trap }] },
+      ),
+      [{ tick: 0, inputCode: input, inputName: "none" }],
+      1,
+    );
+    const final = trace.steps[0]?.phases.find((phase) => phase.phase === "final");
+    expect(final?.activeCreatures[0]?.position.pos).toBe(chip);
+    expect(final?.blocks.find((block) => block.position.pos === landing)?.moving).toBe(6);
   });
 
   it("lets Chip push a block out of a held-open beartrap", () => {
