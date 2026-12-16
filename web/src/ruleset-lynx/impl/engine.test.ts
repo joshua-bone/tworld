@@ -3079,6 +3079,33 @@ describe("runLynxInputTrace", () => {
     expect(finalPhase?.blocks[0]?.moving).toBe(0);
   });
 
+  it("assigns random force directions to unlisted blocks in reverse order before Chip", () => {
+    const level = createLevel(
+      [
+        createCell(66, msCreatureTile(MS_TILE.Chip, MS_DIRECTION.south), MS_TILE.Slide_Random),
+        createCell(98, MS_TILE.Wall, MS_TILE.Empty),
+        createCell(200, MS_TILE.Block_Static, MS_TILE.Slide_Random),
+        createCell(204, MS_TILE.Block_Static, MS_TILE.Slide_Random),
+      ],
+      [66],
+    );
+    const trace = runLynxInputTraceDebug(
+      createRequest(),
+      level,
+      [{ tick: 0, inputCode: 4, inputName: "south" }],
+      2,
+    );
+    const opening = trace.steps[0]?.phases.find((phase) => phase.phase === "final");
+    const next = trace.steps[1]?.phases.find((phase) => phase.phase === "final");
+
+    expect(opening?.activeCreatures[0]?.position.pos).toBe(66);
+    expect(opening?.blocks.map((block) => block.position.pos).sort()).toEqual([200, 204]);
+    // Native Lynx rotates north to east, then south, then west for Chip.
+    expect(next?.activeCreatures[0]?.position.pos).toBe(65);
+    // The final west direction prevents the first block from moving east.
+    expect(next?.blocks.map((block) => block.position.pos).sort()).toEqual([204, 232]);
+  });
+
   it("starts an unlisted static block moving on a force floor after the opening tick", () => {
     const level = createLevel(
       [
