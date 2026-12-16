@@ -10,13 +10,13 @@ import {
 } from "@game-core/api/codec";
 import type { EngineState } from "@game-core/api/model";
 import { MS_DIRECTION, MS_TILE } from "@ruleset-ms/api/tiles";
-import { msRegisteredLevelLoadRegistration } from "@ruleset-ms/impl/builtinLevelRegistration";
+import { msExtendedLevelLoadRegistration } from "@ruleset-ms/impl/builtinLevelRegistration";
 import {
   advanceMsInteractiveSession,
   createMsInteractiveSession,
   createMsReplaySession,
 } from "@ruleset-ms/impl/engine";
-import { lynxRegisteredLevelLoadRegistration } from "@ruleset-lynx/impl/builtinLevelRegistration";
+import { lynxExtendedLevelLoadRegistration } from "@ruleset-lynx/impl/builtinLevelRegistration";
 import {
   advanceLynxInteractiveSession,
   createLynxInteractiveSession,
@@ -52,7 +52,7 @@ function createMsDriver(source: Source) {
     levelNumber: 1,
     ruleset: "MS" as const,
   };
-  const level = msRegisteredLevelLoadRegistration.prepareLoadedLevel(source);
+  const level = msExtendedLevelLoadRegistration.prepareLoadedLevel(source);
   let session = createMsInteractiveSession(request, level);
   return {
     state: () => session.state.engine,
@@ -87,7 +87,7 @@ function createLynxDriver(source: Source) {
     levelNumber: 1,
     ruleset: "Lynx" as const,
   };
-  const level = lynxRegisteredLevelLoadRegistration.prepareLoadedLevel(source);
+  const level = lynxExtendedLevelLoadRegistration.prepareLoadedLevel(source);
   let session = createLynxInteractiveSession(request, level);
   return {
     state: () => session.state,
@@ -157,8 +157,8 @@ describe("DATTools authored Meme DAT acceptance", () => {
       const source = extractGroupedDatLevels(bytes).levels[0]!;
       const registration =
         ruleset === "MS"
-          ? msRegisteredLevelLoadRegistration
-          : lynxRegisteredLevelLoadRegistration;
+          ? msExtendedLevelLoadRegistration
+          : lynxExtendedLevelLoadRegistration;
       const decoded = registration.decodeLoadedLevel(source);
       expect(decoded.badTiles).toBe(false);
       expect(decoded.hintText).toBe("A B");
