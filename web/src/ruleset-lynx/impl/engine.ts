@@ -107,6 +107,7 @@ import {
   type LynxCreatureControllerContext,
 } from "@ruleset-lynx/impl/controllers";
 import {
+  lynxChipPushTarget,
   lynxChipTargetCellAllowsEntry,
   lynxChipTargetCellAllowsPush,
   lynxChipTargetCellStopsOnPush,
@@ -5093,13 +5094,7 @@ function runLynxChipMovementPhase(runtime: LynxAdvanceTickRuntime): void {
   const target = runtime.state.map.cells[targetPos];
   const targetOccupancy =
     target === undefined ? null : queryLynxOccupancyOnLayer(runtime.state, runtime.actors, targetPos, runtime.chipZ);
-  const targetBlock =
-    targetOccupancy?.claimed &&
-    targetOccupancy.kind === OCCUPANCY_TARGET_KIND.runtimeActor &&
-    !!targetOccupancy.runtimeActor &&
-    isMsBlockActorId(targetOccupancy.runtimeActor.id)
-      ? targetOccupancy.runtimeActor
-      : null;
+  const targetBlock = targetOccupancy ? lynxChipPushTarget(targetOccupancy) : null;
   const targetEntryProbe =
     targetBlock !== null
       ? probeLynxChipTargetCellForState(runtime.state, targetPos, startInputCode, true)
