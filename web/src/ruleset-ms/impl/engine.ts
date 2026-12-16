@@ -2133,6 +2133,7 @@ interface MsStartupAnalysis {
 function analyzeMsStartupLevel(
   layers: ReadonlyArray<MsLevelLayer>,
   layerCellsByZ: ReadonlyMap<number, EngineMapCell[]>,
+  datCreatureOrder: boolean,
 ): MsStartupAnalysis {
   let chipPos = 0;
   let chipZ = 1;
@@ -2192,7 +2193,9 @@ function analyzeMsStartupLevel(
       }
 
       const creatureId = msCreatureId(topId);
-      if (creatureId === MS_TILE.Chip) {
+      // Legacy initgame marks every listed creature before scanning for
+      // the player. A listed Chip occupies a separate, inert creature slot.
+      if (creatureId === MS_TILE.Chip && !datCreatureOrder) {
         chipPos = pos;
         chipZ = layer.z;
         chipDir = msCreatureDir(topId);
@@ -2271,7 +2274,7 @@ export function initializeMsGameState(
   const layerCellsByZ = new Map<number, EngineMapCell[]>(
     layers.map((layer) => [layer.z, layer.z === 1 ? cells : layer.cells]),
   );
-  const startup = analyzeMsStartupLevel(layers, layerCellsByZ);
+  const startup = analyzeMsStartupLevel(layers, layerCellsByZ, level.datCreatureOrder === true);
   const creatures = startup.creatureSeeds.map((seed) => ({
     serial: seed.serial,
     id: seed.id,
@@ -5109,6 +5112,9 @@ function runCreatureMovements(
   };
 
   for (const creature of internal.creatures) {
+    if (creature.id === MS_TILE.Chip) {
+      continue;
+    }
     if (!creature.hidden && (currentTime & 3) === 0 && internal.pendingSquish && !internal.completed) {
       markMsChipCollided(internal, internal.pendingSquish);
       delete internal.pendingSquish;

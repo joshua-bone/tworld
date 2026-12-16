@@ -1156,6 +1156,35 @@ describe("advanceLynxInteractiveSession", () => {
     expect(hidden.chipPos).toBe(session.chipPos);
   });
 
+  it("resolves a destroyed creature's teleporter before Chip's explosion", () => {
+    const level = createLevel([
+      createCell(66, MS_TILE.Teleport),
+      createCell(99, msCreatureTile(MS_TILE.Chip, MS_DIRECTION.west), MS_TILE.Teleport),
+      createCell(100, msCreatureTile(MS_TILE.Ball, MS_DIRECTION.west), MS_TILE.Teleport),
+    ], [99, 100]);
+    let session = createLynxInteractiveSession(createRequest(), level);
+    // Positions sampled from legacy C in reverse creature order.
+    for (const [ball, chip] of [[99, 66], [100, 99], [66, 100]] as const) {
+      session = advanceLynxInteractiveSession(session, 0);
+      expect(session.endGameResult).toBe("failed");
+      expect(lynxAnimations(session.state)).toContainEqual(expect.objectContaining({ pos: ball, tileId: 0x76 }));
+      expect(session.chipPos).toBe(chip);
+    }
+  });
+
+  it("keeps a partially moving creature's explosion on the contested teleporter", () => {
+    const level = createLevel([
+      createCell(66, MS_TILE.Teleport),
+      createCell(68, msCreatureTile(MS_TILE.Chip, MS_DIRECTION.south)),
+      createCell(100, MS_TILE.Teleport),
+      createCell(101, msCreatureTile(MS_TILE.Ball, MS_DIRECTION.west)),
+    ], [68, 101]);
+    const waiting = advanceLynxInteractiveSession(createLynxInteractiveSession(createRequest(), level), 0);
+    const session = advanceLynxInteractiveSession(waiting, MS_DIRECTION.south);
+    expect(session.endGameResult).toBe("failed");
+    expect(lynxAnimations(session.state)).toContainEqual(expect.objectContaining({ pos: 100, tileId: 0x76 }));
+  });
+
   it("rewinds creature death animations to their source tile on a mid-step collision with Chip", () => {
     const chipPos = 33;
     const ballPos = 34;

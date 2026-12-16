@@ -1489,6 +1489,7 @@ function removeLynxActor(
   actor: LynxRuntimeActor,
   animationTileId: number = LYNX_ANIMATION_TILE.Entity_Explosion,
   destruction?: { readonly floorId: number; readonly cause: string },
+  alreadyOnDestination = false,
 ): void {
   if (!actor.hidden) {
     const z = actor.z ?? activeLynxLayerZ(state);
@@ -1506,7 +1507,9 @@ function removeLynxActor(
       phase: "actor-lifecycle",
     });
   }
-  if (actor.moving > 0) {
+  // A creature already on Chip’s destination keeps its partial offset
+  // throughout the animation. Only a newly started move rolls back.
+  if (actor.moving > 0 && !alreadyOnDestination) {
     if ((actor.moveKind ?? "planar") === "planar") {
       actor.pos = nextPosition(actor.pos, backDirection(actor.dir), MS_GRID_WIDTH);
     }
@@ -1591,17 +1594,14 @@ function failLynxChip(
       phase: "terminal-latch",
     });
   }
-  if (reason === "collided" && chipMoving === 8 && !preserveCollidedActor) {
-    // Lynx rewinds the actor starting the step. A creature already on the
-    // contested tile stays there, even if it is partway through its move.
-    if (collidedActor?.pos === chipPos) {
-      collidedActor.moving = 0;
-    }
+  const chipStartedStep = reason === "collided" && chipMoving === 8 && !preserveCollidedActor;
+  const alreadyOnDestination = chipStartedStep && collidedActor?.pos === chipPos;
+  if (chipStartedStep) {
     chipPos = nextPosition(chipPos, backDirection(chipDir), MS_GRID_WIDTH);
   }
   if (collidedActor && !collidedActor.hidden && !preserveCollidedActor) {
     removeTopTileFlags(state.map.cells, collidedActor.pos, LYNX_CELL_FLAG.Claimed);
-    removeLynxActor(state, actors, collidedActor, LYNX_ANIMATION_TILE.Entity_Explosion);
+    removeLynxActor(state, actors, collidedActor, LYNX_ANIMATION_TILE.Entity_Explosion, undefined, alreadyOnDestination);
   }
 
   // Chip's animation is rendered separately from the creature animations.
@@ -2917,6 +2917,12 @@ function createLynxTeleportContext(state: EngineState, level: LynxLevel, actors:
     chipTeleportLandingIsClear: (teleportPos) => chipCanOccupyLynxTeleport(state, actors, teleportPos),
     canChipEnter: (pos, dir) => canLynxChipEnterTeleportExitCell(state, actors, pos, dir),
     claimedChipTeleportExitIsValid: (exitPos, dir) => claimedLynxChipTeleportExitIsValid(state, level, actors, exitPos, dir),
+    moveAnimation: (actor, destination) => {
+      const z = actor.z ?? activeLynxLayerZ(state);
+      const animation = lynxVisualRuntime(state).animations.find((a) => a.pos === actor.pos && a.z === z);
+      if (animation) animation.pos = destination;
+      actor.pos = destination;
+    },
     canActorExitTeleport: (actor) => {
       if (actor.isAnimation) {
         // Sprite IDs overlap extended actors. Legacy canmakemove uses
