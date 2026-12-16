@@ -275,6 +275,7 @@ const HIDDEN_WALL_REVEAL_TTL = MS_TICKS_PER_SECOND / 2;
 const BLUE_WALL_VISUAL_REVEAL_TTL = 0x7fff_ffff;
 
 export interface LynxInteractiveSessionState {
+  replayDeadlineFailed?: boolean;
   level: LynxLevel;
   state: EngineState;
   lastInput: GameRuntimeCommand;
@@ -5254,6 +5255,25 @@ function advanceLynxInteractiveTick(
 ): LynxInteractiveSessionState {
   const stopped = stopAtClockLimit(session.state, MS_TICKS_PER_SECOND);
   if (stopped) return { ...session, state: stopped };
+  // Legacy doturn tests the displayed clock before input, only on turns
+  // that start with the replay exhausted. Exit animation can offset it.
+  const { replay, timer } = session.state;
+  const nextTick = timer.currentTime + 1;
+  if (
+    replay.cursor >= 0 &&
+    replay.cursor >= replay.moveCount &&
+    nextTick + timer.timeOffset - 1 > replay.bestTimeTicks
+  ) {
+    return {
+      ...session,
+      replayDeadlineFailed: true,
+      state: {
+        ...session.state,
+        status: "failed",
+        timer: advanceTimer(timer, 1, MS_TICKS_PER_SECOND),
+      },
+    };
+  }
   const runtime = createLynxAdvanceTickRuntime(session, scheduledInputCode, debugRecorder);
   const detachCausalWriter = attachLynxNativeCausalWriter(
     runtime.state,
