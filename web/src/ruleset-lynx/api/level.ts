@@ -10,14 +10,14 @@ function isLynxSpecialTile(id: number): boolean {
   return id >= MS_TILE.Drowned_Chip && id <= MS_TILE.Overlay_Buffer && id !== MS_TILE.Exited_Chip;
 }
 
-// Validate the original planes before lifting actors or absorbing occupants.
+// Validate both planes before lifting actors, including registered custom actors.
 // The classic DAT loader treats unrecognized codes as walls. An extension
 // elsewhere on the board cannot make an invalid stack playable.
-function invalidClassicPlacement(decoded: DecodedLynxLevelData): boolean {
-  if ((decoded.layers?.length ?? 1) !== 1) return false;
-  const actor = (id: number) => id === MS_TILE.Block_Static || (id < MS_TILE.Pushing_Chip && isMsCreature(id));
+function invalidClassicPlacement(level: LynxLevel): boolean {
+  if ((level.layers?.length ?? 1) !== 1) return false;
+  const actor = (id: number) => id === MS_TILE.Block_Static || isMsCreature(id);
   let players = 0;
-  for (const { top, bottom } of decoded.layers?.[0]?.cells ?? decoded.cells) {
+  for (const { top, bottom } of level.cells) {
     if (isMsCreature(top.id) && msCreatureId(top.id) === MS_TILE.Chip) players++;
     if (bottom.id !== MS_TILE.Empty && (actor(bottom.id) || !actor(top.id))) return true;
   }
@@ -29,7 +29,7 @@ export function prepareLynxLevel(decoded: DecodedLynxLevelData): LynxLevel {
 
   return {
     ...level,
-    statusFlags: invalidClassicPlacement(decoded)
+    statusFlags: invalidClassicPlacement(level)
       ? level.statusFlags | MS_STATUS_FLAG.Invalid
       : level.statusFlags,
     cells: level.cells.map((cell) => ({
