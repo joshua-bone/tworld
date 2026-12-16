@@ -1159,6 +1159,7 @@ function cloneMsPortableBackedActorForCloner(
 }
 
 export interface MsTrackedBlock {
+  mutant?: boolean;
   id?: number;
   pos: number;
   z?: number;
@@ -1181,6 +1182,7 @@ interface MsPortableToolRuntimeState extends MsPortableToolStateStore {}
 interface MsStatefulActorRuntimeState extends StatefulActorRuntimeStore<MsStatefulActorRuntimeEntry> {}
 
 export interface MsInternalState {
+  pendingSquish?: MsChipCollisionSource;
   smartTeethPlansDirty?: boolean;
   hintTrail?: EngineState["hintTrail"];
   hintTextsByZ?: ReadonlyMap<number, string>;
@@ -2056,7 +2058,8 @@ function refreshFloorMovementFromEnteredTile(
   }
 
   if (enteredFloor === MS_TILE.Teleport) {
-    internal.floorMovement = "teleport";
+    // A directionless convergence waits for a manual move like a blocked slide.
+    internal.floorMovement = internal.chipDir === MS_DIRECTION.none ? "slide" : "teleport";
     internal.floorMovementDir = internal.chipDir;
     updateChipTile(cells, internal);
     return;
@@ -2207,6 +2210,11 @@ function analyzeMsStartupLevel(
       if (isMsClonerSpecialFloor(cell.bottom.id)) {
         cloneSourceSerialByPositionEntries.push([msLayerPositionKey(pos, layer.z), serial]);
       } else {
+        if (isMsCreature(cell.bottom.id) && msCreatureId(cell.bottom.id) === MS_TILE.Chip) {
+          chipPos = pos;
+          chipZ = layer.z;
+          chipDir = msCreatureDir(cell.bottom.id);
+        }
         creatureSeeds.push({
           serial,
           id: creatureId,
@@ -2484,13 +2492,18 @@ function canMoveChip(
     }
   }
   const targetOccupancy = queryMsTargetOccupancy(cells, internal, to);
+  // In a stacked cell a departing creature can uncover the floor while
+  // the old block is still tracked. MS tests the exposed tile for entry.
+  const displacedBlock = targetOccupancy.kind === "runtime-actor" &&
+    targetOccupancy.runtimeActor?.id === MS_TILE.Block && !isMsCreature(cells[to]!.top.id);
   if (
+    !displacedBlock &&
     (targetOccupancy.kind === "runtime-actor" || targetOccupancy.kind === "chip") &&
     msActorInteractionOutcome(MS_TILE.Chip, msInteractionTargetFromOccupancy(targetOccupancy, dir)).denyMove
   ) {
     return false;
   }
-  if (targetOccupancy.kind === "runtime-actor" || targetOccupancy.kind === "chip") {
+  if (!displacedBlock && (targetOccupancy.kind === "runtime-actor" || targetOccupancy.kind === "chip")) {
     const targetId =
       targetOccupancy.kind === "runtime-actor" && targetOccupancy.runtimeActor
         ? targetOccupancy.runtimeActor.id ??
@@ -2506,7 +2519,9 @@ function canMoveChip(
   if (applyMsBlockedChipEnterEffect(cells, to, exposeWalls)) {
     return false;
   }
-  if (targetOccupancy.kind === "static-block") {
+  const pickupOverBlock = floor === MS_TILE.Block_Static &&
+    (msTileHasTag(cells[to]!.top.id, "key") || msTileHasTag(cells[to]!.top.id, "boots"));
+  if (targetOccupancy.kind === "static-block" || pickupOverBlock) {
     if (!pushBlock(cells, internal, to, dir, teleportPush, deferButtons, occupiedOriginPos)) {
       return false;
     }
@@ -2620,13 +2635,10 @@ function canMoveCreatureWithOptions(
       if (!cloneCantBlock) {
         return false;
       }
-      if (floor === msCreatureTile(creature.id, creature.dir)) {
+      const blockingCreature = internal ? creatureAtPos(internal, to, creature.z ?? 1) : undefined;
+      if (!blockingCreature?.turning && floor === msCreatureTile(creature.id, creature.dir)) {
         return true;
       }
-      if (!internal) {
-        return false;
-      }
-      const blockingCreature = creatureAtPos(internal, to, creature.z ?? 1);
       return blockingCreature !== undefined && blockingCreature.dir === creature.dir;
     }
     if (removesTarget) {
@@ -2736,7 +2748,7 @@ function canMoveBlockInto(
   }
   return (
     !isMsClonerSpecialFloor(cells[to]!.bottom.id) ||
-    msActorClonerFamilyHooks(movingBlockId).entryBehavior !== "none"
+    (msActorEntryMask(MS_TILE.CloneMachine, movingBlockId) & dir) !== 0
   );
 }
 
@@ -2899,6 +2911,11 @@ function attemptMsTrackedBlockMove(
 
   recordCloneSpawn();
 
+  // A moving dirt block underneath Chip retains Chip's appearance when
+  // they separate, while continuing to obey block movement rules.
+  if (trackedBlockActorId(trackedBlock) === MS_TILE.Block && msCreatureId(cells[pos]!.top.id) === MS_TILE.Chip) {
+    trackedBlock.mutant = true;
+  }
   const movedTile = keepSourceTile ? { ...cells[pos]!.top } : popExitedMsMobSourceTile(cells, pos);
   let landingPos = nextPos;
   if (targetTop === MS_TILE.Teleport && (targetTopState & MS_FLOOR_STATE.Broken) === 0) {
@@ -2912,19 +2929,25 @@ function attemptMsTrackedBlockMove(
   }
 
   placeStaticBlock(cells, landingPos, movedTile.state, trackedBlockActorId(trackedBlock));
+  if (trackedBlock.mutant) {
+    cells[landingPos]!.top.id = msCreatureTile(MS_TILE.Chip, MS_DIRECTION.north);
+  }
   if (oldWasCloneMachine) {
     cells[pos]!.bottom.state &= ~MS_FLOOR_STATE.Cloning;
   }
 
   const targetCreatureId = isMsCreature(targetTop) ? msCreatureId(targetTop) : MS_TILE.Empty;
-  applyMsChipCollisionOutcome(
-    internal,
-    msActorCollisionOutcome(trackedBlockActorId(trackedBlock), targetCreatureId),
-    {
-      actorId: trackedBlockActorId(trackedBlock),
-      actorRuntimeKey: blockRuntimeIndex < 0 ? null : `ms-block-slot:${blockRuntimeIndex}`,
-    },
-  );
+  const collision = msActorCollisionOutcome(trackedBlockActorId(trackedBlock), targetCreatureId);
+  const source = {
+    actorId: trackedBlockActorId(trackedBlock),
+    actorRuntimeKey: blockRuntimeIndex < 0 ? null : `ms-block-slot:${blockRuntimeIndex}`,
+  };
+  if (collision.chipFails && clonedStandardBlock && cells[pos]!.top.id !== MS_TILE.Block_Static) {
+    // Native MS allows a forced exit before a cloned block's squish becomes fatal.
+    internal.pendingSquish = source;
+  } else {
+    applyMsChipCollisionOutcome(internal, collision, source);
+  }
 
   const block = trackedBlock;
   block.pos = landingPos;
@@ -3050,6 +3073,11 @@ function pushBlock(
     if ((dir === slipDir || dir === backDirection(slipDir)) && !teleportPush) {
       return false;
     }
+  }
+  // Ordinary MS pushes collapse a stack before testing the push. Teleport
+  // probes preserve the lower block for the subsequent forced movement.
+  if (!teleportPush && cells[pos]!.bottom.id === MS_TILE.Block_Static && cells[pos]!.top.id !== MS_TILE.IceBlock_Static) {
+    cells[pos]!.bottom.id = MS_TILE.Empty;
   }
   const moveResult = moveBlockOnce(cells, internal, pos, dir, deferButtons, false, occupiedOriginPos);
   if (!movementDidSucceed(moveResult) && trackedBlock && !trackedBlock.hidden && !teleportPush) {
@@ -4610,10 +4638,13 @@ function processMsCreatureFloorQueueEntry(
       }
     }
 
-      if (retriedAfterBlock && findCreatureSlipIndex(internal, creature.serial) >= 0) {
-        if (moved) {
-          syncCreatureFloorMovement(creatureCells, creature, internal, engine.inventory);
-        }
+    if (retriedAfterBlock && findCreatureSlipIndex(internal, creature.serial) >= 0) {
+      if (moved) {
+        syncCreatureFloorMovement(creatureCells, creature, internal, engine.inventory);
+        // Rebuilding the slip entry clears sliding. Native MS sets it
+        // after a successful reversal, before a second move in this queue.
+        refreshCreatureSlidingFlag(creature);
+      }
       if (queue.isEntryActive(active)) {
         queue.trace("requeue-creature-retry", slipIndex, advance, active);
         queue.requeueEntry(slipIndex);
@@ -5048,7 +5079,9 @@ function runCreatureMovements(
     applyBlockedMsCreatureAttemptWithContext(
       {
         floorAt: (pos) => floorAt(creatureCells, pos),
-        updateCreatureTile: (candidate) => updateCreatureTile(creatureCells, candidate as MsTrackedCreature),
+        // A duplicate actor list entry can leave a tracked creature on a
+        // bare cell. Native startmovement redraws it after a blocked move.
+        updateCreatureTile: (candidate) => updateCreatureTileWithForce(creatureCells, candidate as MsTrackedCreature, true),
       },
       creature,
       dir,
@@ -5057,6 +5090,10 @@ function runCreatureMovements(
   };
 
   for (const creature of internal.creatures) {
+    if (!creature.hidden && (currentTime & 3) === 0 && internal.pendingSquish && !internal.completed) {
+      markMsChipCollided(internal, internal.pendingSquish);
+      delete internal.pendingSquish;
+    }
     if (creature.hidden || creature.cloning) {
       continue;
     }
@@ -5590,7 +5627,9 @@ function runManualMovement(
       addMsTileOverlay(engine, internal.chipZ ?? 1, pressedPermanentHiddenWallPos, "hidden-wall-reveal", HIDDEN_WALL_REVEAL_TTL);
     }
     resetButtons(cells);
-    internal.chipDir = dir;
+    if (internal.chipDir !== MS_DIRECTION.none) {
+      internal.chipDir = dir;
+    }
     internal.chipHasMoved = internal.chipStatus === "okay";
     internal.goalPos = -1;
     updateChipTile(cells, internal);
@@ -6005,6 +6044,10 @@ function runMsCreatureFloorPhase(runtime: MsAdvanceTickRuntime): void {
     runtime.nextTick,
   );
   recordMsTickPhase(runtime, TURN_DEBUG_PHASE.postBlockFloorMovement);
+  if (runtime.internal.pendingSquish && !runtime.internal.completed) {
+    markMsChipCollided(runtime.internal, runtime.internal.pendingSquish);
+    delete runtime.internal.pendingSquish;
+  }
 }
 
 function resolveMsChipInputPhase(

@@ -945,6 +945,49 @@ describe("advanceLynxInteractiveSession", () => {
     expect(current.state.status).toBe("failed");
   });
 
+  function teleportOverlapLevel(clearClaim: boolean, incomingBall = false) {
+    // The eastbound ball reaches 72 via the slide. The northbound ball
+    // searches from 90 past 72 to 66, clearing the claim on 72 as it goes.
+    return createLevel([
+      createCell(66, MS_TILE.Teleport),
+      createCell(70, msCreatureTile(MS_TILE.Ball, MS_DIRECTION.east)),
+      createCell(71, MS_TILE.Slide_East),
+      createCell(72, MS_TILE.Teleport),
+      createCell(90, MS_TILE.Teleport),
+      createCell(91, MS_TILE.Wall),
+      createCell(98, msCreatureTile(MS_TILE.Chip, MS_DIRECTION.east)),
+      createCell(99, MS_TILE.Teleport),
+      ...(clearClaim ? [createCell(122, msCreatureTile(MS_TILE.Ball, MS_DIRECTION.north))] : []),
+      ...(incomingBall ? [createCell(8, msCreatureTile(MS_TILE.Ball, MS_DIRECTION.south))] : []),
+    ]);
+  }
+
+  it("uses a teleport freed by an earlier search and steps out past the overlapping ball", () => {
+    const session = createLynxInteractiveSession(createRequest(), teleportOverlapLevel(true));
+    const landed = advanceLynxTicks(session, 4, MS_DIRECTION.east);
+    expect(landed.chipPos).toBe(72);
+    expect(landed.actors.find((actor) => actor.pos === 72)?.moving).toBe(4);
+    const exited = advanceLynxInteractiveSession(landed, 0);
+    expect(exited.endGameResult).toBe(null);
+    expect(exited.chipPos).toBe(73);
+    expect(exited.chipMoving).toBe(6);
+  });
+
+  it("skips the same teleport while the ball still claims it", () => {
+    const session = createLynxInteractiveSession(createRequest(), teleportOverlapLevel(false));
+    const landed = advanceLynxTicks(session, 4, MS_DIRECTION.east);
+    expect(landed.chipPos).toBe(66);
+  });
+
+  it("still collides with a second ball entering the shared teleport", () => {
+    const session = createLynxInteractiveSession(createRequest(), teleportOverlapLevel(true, true));
+    const landed = advanceLynxTicks(session, 4, MS_DIRECTION.east);
+    expect(landed.chipPos).toBe(72);
+    const collided = advanceLynxInteractiveSession(landed, 0);
+    expect(collided.endGameResult).toBe("failed");
+    expect(collided.actors.find((actor) => actor.pos === 72 && !actor.hidden)?.moving).toBe(2);
+  });
+
   it("keeps Chip hidden for the legacy teleport hold tick after a teleport resolves", () => {
     const chipPos = 33;
     const entryTeleportPos = 34;
@@ -2522,6 +2565,23 @@ describe("runLynxInputTrace", () => {
     expect(paramecium?.position.pos).toBe(125);
     expect(paramecium?.dir).toBe("south");
     expect(paramecium?.tdir).toBe("none");
+  });
+
+  it("treats a swimming Chip on the map as a claimed actor when Teeth choose a path", () => {
+    const session = createLynxInteractiveSession(
+      createRequest(),
+      createLevel([
+        createCell(33, msCreatureTile(MS_TILE.Chip, MS_DIRECTION.south)),
+        createCell(34, msCreatureTile(MS_TILE.Swimming_Chip, MS_DIRECTION.north)),
+        createCell(66, msCreatureTile(MS_TILE.Teeth, MS_DIRECTION.north)),
+      ]),
+    );
+
+    const advanced = advanceLynxInteractiveSession(session, 0);
+
+    expect(advanced.actors.find((actor) => actor.id === MS_TILE.Teeth)?.pos).toBe(65);
+    expect(advanced.actors.find((actor) => actor.id === MS_TILE.Swimming_Chip)?.hidden).toBe(false);
+    expect(advanced.endGameResult).toBe(null);
   });
 
   it("turns a blocked walker using the Lynx walker PRNG", () => {

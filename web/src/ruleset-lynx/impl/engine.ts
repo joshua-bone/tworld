@@ -2859,7 +2859,11 @@ function chipCanOccupyLynxTeleport(
   pos: number,
 ): boolean {
   const landing = queryLynxOccupancyOnLayer(state, actors, pos);
-  return !landing.claimed && landing.kind === OCCUPANCY_TARGET_KIND.empty;
+  // A creature's unsuccessful teleport probe can clear another creature's
+  // claim while it is still moving. Lynx uses the claim for landing.
+  return !landing.claimed && (
+    landing.kind === OCCUPANCY_TARGET_KIND.empty || landing.kind === OCCUPANCY_TARGET_KIND.runtimeActor
+  );
 }
 
 function claimedLynxChipTeleportExitIsValid(
@@ -3477,11 +3481,20 @@ function findVisibleLynxActorBySerial(actors: LynxRuntimeActor[], actorSerial: n
   return actors.find((actor) => actor.serial === actorSerial && !actor.hidden) ?? null;
 }
 
-function detectLynxChipCollision(actors: LynxRuntimeActor[], chipPos: number, chipZ: number): {
+function detectLynxChipCollision(
+  actors: LynxRuntimeActor[],
+  chipPos: number,
+  chipZ: number,
+  teleportOccupants?: readonly LynxRuntimeActor[],
+): {
   result: CollisionResult;
   actor: LynxRuntimeActor | null;
 } {
-  const actor = findLynxVisibleActorAt(actors, chipPos, chipZ);
+  const actor = findVisibleActorAtPosition(
+    actors,
+    chipPos,
+    (entry) => (entry.z ?? 1) === chipZ && !teleportOccupants?.includes(entry),
+  );
   if (!actor) {
     return {
       result: noCollision(),
@@ -3548,6 +3561,7 @@ function resolveLynxChipCollision(
   endGameResult: LynxEndGameResult | null,
   endGameAnimationTileId: number | null,
   endGameAnimationFrame: number | null,
+  teleportOccupants?: readonly LynxRuntimeActor[],
 ): {
   chipPos: number;
   endGameTicksElapsed: number | null;
@@ -3573,7 +3587,7 @@ function resolveLynxChipCollision(
   );
   let collision = pendingFallingActor
     ? { result: collided(), actor: pendingFallingActor }
-    : detectLynxChipCollision(actors, chipPos, activeLynxLayerZ(state));
+    : detectLynxChipCollision(actors, chipPos, activeLynxLayerZ(state), teleportOccupants);
   if (
     !collisionOccurred(collision.result) &&
     pendingChipTargetCollisionActorSerial !== null &&
@@ -4767,6 +4781,11 @@ function runLynxCreatureIntentPhase(runtime: LynxAdvanceTickRuntime): void {
 }
 
 function runLynxCreatureMovementPhase(runtime: LynxAdvanceTickRuntime): void {
+  // Sharing a teleport after the previous turn is not a new collision.
+  // A different actor starting a move into Chip still collides.
+  const teleportOccupants = runtime.state.map.cells[runtime.chipPos]?.top.id === MS_TILE.Teleport
+    ? runtime.actors.filter((actor) => !actor.hidden && actor.pos === runtime.chipPos && (actor.z ?? 1) === runtime.chipZ)
+    : undefined;
   const advancedBlockPushChainActorSerials = new Set<number>();
   for (let index = runtime.actors.length - 1; index >= 0; index -= 1) {
     const actor = runtime.actors[index]!;
@@ -4851,6 +4870,7 @@ function runLynxCreatureMovementPhase(runtime: LynxAdvanceTickRuntime): void {
     runtime.endGameResult,
     runtime.endGameAnimationTileId,
     runtime.endGameAnimationFrame,
+    teleportOccupants,
   );
   runtime.chipPos = collision.chipPos;
   runtime.chipMoving = collision.endGameTicksElapsed !== null ? 0 : runtime.chipMoving;

@@ -114,13 +114,18 @@ describe("lynx controllers", () => {
       id: MS_TILE.Walker,
       dir: MS_DIRECTION.south,
     });
+    const probes: number[] = [];
     const context = createContext({
-      canStart: () => false,
+      canStart: (_actor, dir) => {
+        probes.push(dir);
+        return false;
+      },
       chooseWalkerRandomDirection: () => MS_DIRECTION.west,
     });
 
     chooseLynxCreatureMoveForTick(context, actor);
 
+    expect(probes).toEqual([MS_DIRECTION.south, MS_DIRECTION.west]);
     expect(actor.intentDir).toBe(MS_DIRECTION.west);
   });
 });
