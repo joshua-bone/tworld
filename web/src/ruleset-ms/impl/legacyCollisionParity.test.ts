@@ -162,6 +162,28 @@ describe("MS block entry", () => {
 
 describe("MS creature movement parity", () => {
   it.each([
+    [T.Walker, false],
+    [T.Tank, false],
+    [T.Walker, true],
+  ] as const)("starts a forward slip on a broken teleporter for actor %i (blocked=%s)", (actor, blocked) => {
+    const cells = createEmptyCells();
+    const entrance = pos(5, 4);
+    // Chip starts on the entrance, breaking it, then steps out of the way.
+    cells[entrance] = createCell(entrance, msCreatureTile(T.Chip, D.east), T.Teleport);
+    cells[entrance - 1] = createCell(entrance - 1, msCreatureTile(actor, D.east));
+    cells[pos(8, 8)] = createCell(pos(8, 8), T.Teleport);
+    if (blocked) cells[entrance + 1] = createCell(entrance + 1, T.Wall);
+    const level = createLevel({ cells, creaturePositions: [entrance - 1] });
+    let session = createMsInteractiveSession(createRequest(), level);
+    session = advanceMsInteractiveSession(session, D.south);
+    for (let tick = 1; tick <= 4; tick++) session = advanceMsInteractiveSession(session, D.none);
+    expect(session.state.internal.creatures[0]).toMatchObject({
+      pos: blocked ? entrance : entrance + 1,
+      floorMovement: blocked ? "teleport" : "none",
+    });
+  });
+
+  it.each([
     [T.Empty, true],
     [T.Gravel, false],
   ] as const)("hides a stalled duplicate tank only on passable terrain %i", (floor, hidden) => {
