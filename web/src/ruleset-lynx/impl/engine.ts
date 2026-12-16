@@ -61,7 +61,7 @@ import {
   type MovementAttemptResult,
 } from "@game-core/api/movementOutcomes";
 import { hasVerticalSupport } from "@game-core/api/verticalMovement";
-import { advanceTimer, createInitialEngineTimer, syncTimerSecondsPlayed } from "@game-core/impl/timer";
+import { advanceTimer, createInitialEngineTimer, stopAtClockLimit, syncTimerSecondsPlayed } from "@game-core/impl/timer";
 import { mapHash } from "@game-core/impl/hash";
 import {
   actorInventoryClearBoots,
@@ -5252,6 +5252,8 @@ function advanceLynxInteractiveTick(
   debugRecorder: TurnDebugPhaseRecorder<GameDebugPhaseSnapshot> | null = null,
   causalEventOptions?: LynxCausalEventOptions,
 ): LynxInteractiveSessionState {
+  const stopped = stopAtClockLimit(session.state, MS_TICKS_PER_SECOND);
+  if (stopped) return { ...session, state: stopped };
   const runtime = createLynxAdvanceTickRuntime(session, scheduledInputCode, debugRecorder);
   const detachCausalWriter = attachLynxNativeCausalWriter(
     runtime.state,
