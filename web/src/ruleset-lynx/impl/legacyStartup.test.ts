@@ -34,8 +34,10 @@ describe("legacy Lynx level startup", () => {
     expect(level.statusFlags & MS_STATUS_FLAG.Invalid).toBe(0);
   });
 
-  it("preserves the explicit extended loader and custom elements", () => {
-    expect(prepareLynxLevel(decoded([[T.Empty]]), { allowInvalid: true }).statusFlags).toBe(0);
-    expect(prepareLynxLevel(decoded([[T.Chip], [T.Hook, T.Water]])).statusFlags).toBe(0);
+  it("does not let a custom file code hide a buried tile or a missing player", () => {
+    const custom = [T.Hook];
+    expect(prepareLynxLevel(decoded([custom])).statusFlags & MS_STATUS_FLAG.Invalid).toBeTruthy();
+    expect(prepareLynxLevel(decoded([[T.Chip], custom, [T.Ice, T.Water]])).statusFlags & MS_STATUS_FLAG.Invalid).toBeTruthy();
+    expect(prepareLynxLevel(decoded([[T.Chip], custom])).statusFlags).toBe(0);
   });
 });
