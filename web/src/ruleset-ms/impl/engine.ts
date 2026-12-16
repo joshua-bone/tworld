@@ -6442,12 +6442,15 @@ export function runMsReplayTraceDebugWindow(
     TURN_DEBUG_PHASE.initial,
   );
   const steps: GameDebugTrace["steps"] = [];
+  let stepCount = 0;
   const includeStep = (tick: number) => tick >= windowStart && tick < windowEndExclusive;
 
   for (let tick = 0; tick < maxTicks; tick += 1) {
     const replayTick = plannedReplayInput(replayPlan, tick);
     replayPlan = replayTick.plan;
     const phases: GameDebugPhaseSnapshot[] = [];
+    const capture = includeStep(tick);
+    stepCount += 1;
     state = advanceMsTick(
       {
         engine: {
@@ -6460,9 +6463,9 @@ export function runMsReplayTraceDebugWindow(
         internal: state.internal,
       },
       replayTick.input,
-      createArrayTurnDebugPhaseRecorder(phases),
+      capture ? createArrayTurnDebugPhaseRecorder(phases) : null,
     ).state;
-    if (includeStep(tick)) {
+    if (capture) {
       steps.push({
         ...engineStateToSnapshot(state.engine, "tick", replayTick.input),
         phases,
@@ -6480,6 +6483,7 @@ export function runMsReplayTraceDebugWindow(
     initialState,
     initialDebugState,
     steps,
+    result: { status: state.engine.status, finalTick: state.engine.timer.currentTime, stepCount },
   });
 }
 

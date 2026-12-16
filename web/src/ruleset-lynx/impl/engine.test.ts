@@ -865,7 +865,7 @@ describe("advanceLynxInteractiveSession", () => {
     expect(afterArrival.chipMoving).toBe(0);
     expect(afterArrival.state.soundEffects & (1 << LYNX_SOUND.ChipLoses)).not.toBe(0);
 
-    const afterDeath = advanceLynxTicks(afterArrival, 13);
+    const afterDeath = advanceLynxTicks(afterArrival, 12);
     expect(afterDeath.state.status).toBe("failed");
   });
 
@@ -936,13 +936,13 @@ describe("advanceLynxInteractiveSession", () => {
       current = advanceLynxInteractiveSession(current, 0);
     }
 
-    expect(frames[0]).toBeGreaterThanOrEqual(10);
-    expect(frames[0]).toBeLessThanOrEqual(11);
+    expect(frames[0]).toBe(11);
     expect(frames.at(-1)).toBe(0);
     expect(frames.slice(1)).toEqual(frames.slice(0, -1).map((frame) => frame - 1));
     expect(current.endGameResult).toBe("failed");
     expect(current.endGameAnimationFrame).toBeNull();
-    expect(current.state.status).toBe("playing");
+    expect(current.state.timer.tick).toBe(15);
+    expect(current.state.status).toBe("failed");
   });
 
   it("keeps Chip hidden for the legacy teleport hold tick after a teleport resolves", () => {
@@ -1096,7 +1096,8 @@ describe("advanceLynxInteractiveSession", () => {
     const collided = advanceLynxInteractiveSession(session, 8);
 
     expect(collided.endGameResult).toBe("failed");
-    expect(collided.chipPos).toBe(targetPos);
+    expect(collided.chipPos).toBe(chipPos);
+    expect(collided.state.view).toEqual({ x: 8, y: 40 });
     expect(collided.chipMoving).toBe(0);
     expect(collided.actors.find((actor) => actor.id === MS_TILE.Ball && !actor.hidden)).toBeUndefined();
     expect(lynxAnimations(collided.state)).toEqual(
@@ -1122,12 +1123,58 @@ describe("advanceLynxInteractiveSession", () => {
     const collided = advanceLynxInteractiveSession(session, 8);
 
     expect(collided.endGameResult).toBe("failed");
-    expect(collided.chipPos).toBe(targetPos);
+    expect(collided.chipPos).toBe(chipPos);
+    expect(collided.state.view).toEqual({ x: 8, y: 40 });
     expect(collided.chipMoving).toBe(0);
     expect(collided.actors.find((actor) => actor.id === MS_TILE.Ball && !actor.hidden)).toBeUndefined();
     expect(lynxAnimations(collided.state)).toEqual(
       expect.arrayContaining([expect.objectContaining({ pos: targetPos, tileId: 0x76 })]),
     );
+  });
+
+  it("explodes Chip at his origin and an incoming ball on the contested tile", () => {
+    const session = createLynxInteractiveSession(
+      createRequest(),
+      createLevel([
+        createCell(33, msCreatureTile(MS_TILE.Chip, MS_DIRECTION.east)),
+        createCell(35, msCreatureTile(MS_TILE.Ball, MS_DIRECTION.west)),
+      ]),
+    );
+
+    const collided = advanceLynxInteractiveSession(session, MS_DIRECTION.east);
+    expect(lynxAnimations(collided.state)).toEqual([
+      expect.objectContaining({ pos: 34, tileId: 0x76, frame: 10 }),
+    ]);
+    expect(collided.chipPos).toBe(33);
+    expect(collided.state.view).toEqual({ x: 8, y: 8 });
+    expect(collided.endGameAnimationFrame).toBe(10);
+    expect(collided.state.map.cells[33]!.top.state).toBe(LYNX_CELL_FLAG.Animated);
+    expect(collided.state.map.cells[34]!.top.state).toBe(LYNX_CELL_FLAG.Animated);
+
+    const cleared = advanceLynxTicks(collided, 11);
+    expect(cleared.endGameAnimationFrame).toBeNull();
+    expect(cleared.state.map.cells[33]!.top.state).toBe(0);
+    expect(cleared.state.map.cells[34]!.top.state).toBe(0);
+  });
+
+  it("counts the collision tick in the native 13-tick death countdown", () => {
+    const session = createLynxInteractiveSession(
+      createRequest(),
+      createLevel([
+        createCell(33, msCreatureTile(MS_TILE.Chip, MS_DIRECTION.east)),
+        createCell(34, msCreatureTile(MS_TILE.Bug, MS_DIRECTION.west)),
+      ]),
+    );
+
+    const collided = advanceLynxInteractiveSession(session, MS_DIRECTION.east);
+    expect(collided.state.timer.timeOffset).toBe(0);
+    expect(collided.state.view).toEqual({ x: 8, y: 8 });
+    const lastPlaying = advanceLynxTicks(collided, 11);
+    expect(lastPlaying.state.status).toBe("playing");
+    expect(lastPlaying.state.timer.timeOffset).toBe(-11);
+    const failed = advanceLynxInteractiveSession(lastPlaying, 0);
+    expect(failed.state.status).toBe("failed");
+    expect(failed.state.timer.timeOffset).toBe(-12);
   });
 
   it("clears a lower-layer Lynx animation even while Chip remains on another layer", () => {
@@ -1758,13 +1805,15 @@ describe("runLynxInputTrace", () => {
       { seriesFile: "intro-lynx.dac", levelNumber: 6, ruleset: "Lynx" },
       level,
       [{ tick: 0, inputCode: 8, inputName: "east" }],
-      10,
+      20,
     );
 
     expect(trace.steps[3]?.soundEffects).toBe(1 << 1);
     expect(trace.steps[3]?.timeOffset).toBe(0);
     expect(trace.steps[4]?.timeOffset).toBe(0);
     expect(trace.steps[4]?.status).toBe("playing");
+    expect(trace.steps[15]?.status).toBe("playing");
+    expect(trace.steps[16]?.status).toBe("completed");
   });
 
   it("updates secondsPlayed after the first negative endgame timeOffset tick", () => {

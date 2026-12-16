@@ -16,7 +16,7 @@ import { NativeOracleGameEngineAdapter } from "@oracle-fixtures/impl/NativeOracl
 import { collectDebugTraceMismatches } from "@replay-verifier/impl/engine/comparators/debugTraceComparison";
 
 const currentDir = dirname(fileURLToPath(import.meta.url));
-const repoRoot = resolve(currentDir, "../../../../../");
+const repoRoot = resolve(currentDir, "../../../../../../");
 
 describe("TS MS engine replay debug differential", () => {
   it("matches the reduced CCLP1 teleport/block debug replay", async () => {
@@ -50,16 +50,14 @@ describe("TS MS engine replay debug differential", () => {
 
     expect(scenario).toBeDefined();
 
-    const trace = await new MsGameEngineAdapter(new NodeLevelRepository()).runReplayTraceDebug(
-      scenario!.request,
-      scenario!.replay,
-      scenario!.maxTicks,
-    );
+    const candidate = new MsGameEngineAdapter(new NodeLevelRepository());
+    const actorTrace = await candidate.runReplayTraceDebugWindow(scenario!.request, scenario!.replay, 641, 640, 641);
+    const blockTrace = await candidate.runReplayTraceDebugWindow(scenario!.request, scenario!.replay, 1341, 1340, 1341);
 
-    const hiddenActorPhase = trace.steps[640]?.phases.find((entry) => entry.phase === "post-chip-movement");
+    const hiddenActorPhase = actorTrace.steps[0]?.phases.find((entry) => entry.phase === "post-chip-movement");
     const hiddenActor = hiddenActorPhase?.activeCreatures[1];
     const visibleBlock = hiddenActorPhase?.blocks[0];
-    const hiddenBlockPhase = trace.steps[1340]?.phases.find((entry) => entry.phase === "post-chip-movement");
+    const hiddenBlockPhase = blockTrace.steps[0]?.phases.find((entry) => entry.phase === "post-chip-movement");
     const hiddenBlock = hiddenBlockPhase?.blocks[1];
 
     expect(hiddenActor?.hidden).toBe(true);
@@ -83,13 +81,10 @@ describe("TS MS engine replay debug differential", () => {
 
     expect(scenario).toBeDefined();
 
-    const trace = await new MsGameEngineAdapter(new NodeLevelRepository()).runReplayTraceDebug(
-      scenario!.request,
-      scenario!.replay,
-      scenario!.maxTicks,
-    );
+    const candidate = new MsGameEngineAdapter(new NodeLevelRepository());
+    const trace = await candidate.runReplayTraceDebugWindow(scenario!.request, scenario!.replay, 1489, 1488, 1489);
 
-    const hiddenCreaturePhase = trace.steps[1488]?.phases.find((entry) => entry.phase === "post-input-latch");
+    const hiddenCreaturePhase = trace.steps[0]?.phases.find((entry) => entry.phase === "post-input-latch");
     const hiddenCreature = hiddenCreaturePhase?.activeCreatures[18];
 
     expect(hiddenCreature?.hidden).toBe(true);
@@ -111,12 +106,8 @@ describe("TS MS engine replay debug differential", () => {
     const candidate = new MsGameEngineAdapter(new NodeLevelRepository());
     const oracle = new NativeOracleGameEngineAdapter();
     const expected = await oracle.runReplayTraceDebugWindow(scenario!.request, scenario!.replay, scenario!.maxTicks, 90, 101);
-    const actual = await candidate.runReplayTraceDebug(scenario!.request, scenario!.replay, scenario!.maxTicks);
-    const slicedActual = {
-      ...actual,
-      steps: actual.steps.slice(90, 101),
-    };
-    const mismatches = collectDebugTraceMismatches(slicedActual, expected);
+    const actual = await candidate.runReplayTraceDebugWindow(scenario!.request, scenario!.replay, scenario!.maxTicks, 90, 101);
+    const mismatches = collectDebugTraceMismatches(actual, expected);
 
     expect(mismatches).toEqual([]);
   }, 30_000);
@@ -135,12 +126,8 @@ describe("TS MS engine replay debug differential", () => {
     const candidate = new MsGameEngineAdapter(new NodeLevelRepository());
     const oracle = new NativeOracleGameEngineAdapter();
     const expected = await oracle.runReplayTraceDebugWindow(scenario!.request, scenario!.replay, scenario!.maxTicks, 0, 5);
-    const actual = await candidate.runReplayTraceDebug(scenario!.request, scenario!.replay, scenario!.maxTicks);
-    const slicedActual = {
-      ...actual,
-      steps: actual.steps.slice(0, 5),
-    };
-    const mismatches = collectDebugTraceMismatches(slicedActual, expected);
+    const actual = await candidate.runReplayTraceDebugWindow(scenario!.request, scenario!.replay, scenario!.maxTicks, 0, 5);
+    const mismatches = collectDebugTraceMismatches(actual, expected);
 
     expect(mismatches).toEqual([]);
   }, 30_000);
@@ -159,12 +146,8 @@ describe("TS MS engine replay debug differential", () => {
     const candidate = new MsGameEngineAdapter(new NodeLevelRepository());
     const oracle = new NativeOracleGameEngineAdapter();
     const expected = await oracle.runReplayTraceDebugWindow(scenario!.request, scenario!.replay, scenario!.maxTicks, 0, 8);
-    const actual = await candidate.runReplayTraceDebug(scenario!.request, scenario!.replay, scenario!.maxTicks);
-    const slicedActual = {
-      ...actual,
-      steps: actual.steps.slice(0, 8),
-    };
-    const mismatches = collectDebugTraceMismatches(slicedActual, expected);
+    const actual = await candidate.runReplayTraceDebugWindow(scenario!.request, scenario!.replay, scenario!.maxTicks, 0, 8);
+    const mismatches = collectDebugTraceMismatches(actual, expected);
 
     expect(mismatches).toEqual([]);
   }, 30_000);
@@ -183,12 +166,8 @@ describe("TS MS engine replay debug differential", () => {
     const candidate = new MsGameEngineAdapter(new NodeLevelRepository());
     const oracle = new NativeOracleGameEngineAdapter();
     const expected = await oracle.runReplayTraceDebugWindow(scenario!.request, scenario!.replay, scenario!.maxTicks, 7, 9);
-    const actual = await candidate.runReplayTraceDebug(scenario!.request, scenario!.replay, scenario!.maxTicks);
-    const slicedActual = {
-      ...actual,
-      steps: actual.steps.slice(7, 9),
-    };
-    const mismatches = collectDebugTraceMismatches(slicedActual, expected);
+    const actual = await candidate.runReplayTraceDebugWindow(scenario!.request, scenario!.replay, scenario!.maxTicks, 7, 9);
+    const mismatches = collectDebugTraceMismatches(actual, expected);
 
     expect(mismatches).toEqual([]);
   }, 30_000);
@@ -207,12 +186,8 @@ describe("TS MS engine replay debug differential", () => {
     const candidate = new MsGameEngineAdapter(new NodeLevelRepository());
     const oracle = new NativeOracleGameEngineAdapter();
     const expected = await oracle.runReplayTraceDebugWindow(scenario!.request, scenario!.replay, scenario!.maxTicks, 19, 21);
-    const actual = await candidate.runReplayTraceDebug(scenario!.request, scenario!.replay, scenario!.maxTicks);
-    const slicedActual = {
-      ...actual,
-      steps: actual.steps.slice(19, 21),
-    };
-    const mismatches = collectDebugTraceMismatches(slicedActual, expected);
+    const actual = await candidate.runReplayTraceDebugWindow(scenario!.request, scenario!.replay, scenario!.maxTicks, 19, 21);
+    const mismatches = collectDebugTraceMismatches(actual, expected);
 
     expect(mismatches).toEqual([]);
   }, 30_000);
@@ -231,12 +206,8 @@ describe("TS MS engine replay debug differential", () => {
     const candidate = new MsGameEngineAdapter(new NodeLevelRepository());
     const oracle = new NativeOracleGameEngineAdapter();
     const expected = await oracle.runReplayTraceDebugWindow(scenario!.request, scenario!.replay, scenario!.maxTicks, 12, 15);
-    const actual = await candidate.runReplayTraceDebug(scenario!.request, scenario!.replay, scenario!.maxTicks);
-    const slicedActual = {
-      ...actual,
-      steps: actual.steps.slice(12, 15),
-    };
-    const mismatches = collectDebugTraceMismatches(slicedActual, expected);
+    const actual = await candidate.runReplayTraceDebugWindow(scenario!.request, scenario!.replay, scenario!.maxTicks, 12, 15);
+    const mismatches = collectDebugTraceMismatches(actual, expected);
 
     expect(mismatches).toEqual([]);
   }, 30_000);
@@ -255,12 +226,8 @@ describe("TS MS engine replay debug differential", () => {
     const candidate = new MsGameEngineAdapter(new NodeLevelRepository());
     const oracle = new NativeOracleGameEngineAdapter();
     const expected = await oracle.runReplayTraceDebugWindow(scenario!.request, scenario!.replay, scenario!.maxTicks, 8, 9);
-    const actual = await candidate.runReplayTraceDebug(scenario!.request, scenario!.replay, scenario!.maxTicks);
-    const slicedActual = {
-      ...actual,
-      steps: actual.steps.slice(8, 9),
-    };
-    const mismatches = collectDebugTraceMismatches(slicedActual, expected);
+    const actual = await candidate.runReplayTraceDebugWindow(scenario!.request, scenario!.replay, scenario!.maxTicks, 8, 9);
+    const mismatches = collectDebugTraceMismatches(actual, expected);
 
     expect(mismatches).toEqual([]);
   }, 30_000);
@@ -279,12 +246,8 @@ describe("TS MS engine replay debug differential", () => {
     const candidate = new MsGameEngineAdapter(new NodeLevelRepository());
     const oracle = new NativeOracleGameEngineAdapter();
     const expected = await oracle.runReplayTraceDebugWindow(scenario!.request, scenario!.replay, scenario!.maxTicks, 20, 23);
-    const actual = await candidate.runReplayTraceDebug(scenario!.request, scenario!.replay, scenario!.maxTicks);
-    const slicedActual = {
-      ...actual,
-      steps: actual.steps.slice(20, 23),
-    };
-    const mismatches = collectDebugTraceMismatches(slicedActual, expected);
+    const actual = await candidate.runReplayTraceDebugWindow(scenario!.request, scenario!.replay, scenario!.maxTicks, 20, 23);
+    const mismatches = collectDebugTraceMismatches(actual, expected);
 
     expect(mismatches).toEqual([]);
   }, 30_000);
@@ -303,12 +266,8 @@ describe("TS MS engine replay debug differential", () => {
     const candidate = new MsGameEngineAdapter(new NodeLevelRepository());
     const oracle = new NativeOracleGameEngineAdapter();
     const expected = await oracle.runReplayTraceDebugWindow(scenario!.request, scenario!.replay, scenario!.maxTicks, 346, 349);
-    const actual = await candidate.runReplayTraceDebug(scenario!.request, scenario!.replay, scenario!.maxTicks);
-    const slicedActual = {
-      ...actual,
-      steps: actual.steps.slice(346, 349),
-    };
-    const mismatches = collectDebugTraceMismatches(slicedActual, expected);
+    const actual = await candidate.runReplayTraceDebugWindow(scenario!.request, scenario!.replay, scenario!.maxTicks, 346, 349);
+    const mismatches = collectDebugTraceMismatches(actual, expected);
 
     expect(mismatches).toEqual([]);
   }, 30_000);
@@ -327,12 +286,8 @@ describe("TS MS engine replay debug differential", () => {
     const candidate = new MsGameEngineAdapter(new NodeLevelRepository());
     const oracle = new NativeOracleGameEngineAdapter();
     const expected = await oracle.runReplayTraceDebugWindow(scenario!.request, scenario!.replay, 1118, 1114, 1118);
-    const actual = await candidate.runReplayTraceDebug(scenario!.request, scenario!.replay, 1118);
-    const slicedActual = {
-      ...actual,
-      steps: actual.steps.slice(1114, 1118),
-    };
-    const mismatches = collectDebugTraceMismatches(slicedActual, expected);
+    const actual = await candidate.runReplayTraceDebugWindow(scenario!.request, scenario!.replay, 1118, 1114, 1118);
+    const mismatches = collectDebugTraceMismatches(actual, expected);
 
     expect(mismatches).toEqual([]);
   }, 30_000);
@@ -351,12 +306,8 @@ describe("TS MS engine replay debug differential", () => {
     const candidate = new MsGameEngineAdapter(new NodeLevelRepository());
     const oracle = new NativeOracleGameEngineAdapter();
     const expected = await oracle.runReplayTraceDebugWindow(scenario!.request, scenario!.replay, scenario!.maxTicks, 1464, 1465);
-    const actual = await candidate.runReplayTraceDebug(scenario!.request, scenario!.replay, scenario!.maxTicks);
-    const slicedActual = {
-      ...actual,
-      steps: actual.steps.slice(1464, 1465),
-    };
-    const mismatches = collectDebugTraceMismatches(slicedActual, expected);
+    const actual = await candidate.runReplayTraceDebugWindow(scenario!.request, scenario!.replay, scenario!.maxTicks, 1464, 1465);
+    const mismatches = collectDebugTraceMismatches(actual, expected);
 
     expect(mismatches).toEqual([]);
   }, 30_000);

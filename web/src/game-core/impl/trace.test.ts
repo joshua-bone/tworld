@@ -122,6 +122,21 @@ describe("trace builders", () => {
     });
   });
 
+  it("keeps the simulation count when no ticks fall inside the requested window", () => {
+    const result = { status: "completed", finalTick: 41, stepCount: 42 };
+    const trace = createGameDebugTrace({
+      request: createRequest(),
+      debugSchemaVersion: 2,
+      scheduledInputs: [],
+      initialState: createSnapshot(),
+      initialDebugState: createPhaseSnapshot(),
+      steps: [],
+      result,
+    });
+
+    expect(trace.result).toEqual(result);
+  });
+
   it("uses explicit result overrides for empty debug traces", () => {
     const debugTrace = createGameDebugTrace({
       request: createRequest(),

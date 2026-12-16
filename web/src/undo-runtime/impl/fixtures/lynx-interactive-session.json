@@ -1,37 +1,38 @@
 {
   "actors": [
     {
-      "animationReserved": false,
+      "animationReserved": true,
       "deferPush": false,
       "deferPushArmed": false,
       "dir": 4,
       "dormant": false,
       "forcedDir": 0,
-      "frame": 1,
-      "hidden": false,
+      "frame": 0,
+      "hidden": true,
       "id": 100,
       "ignoreIceFromAir": false,
       "intentDir": 0,
       "moveKind": "planar",
-      "moving": 2,
-      "pos": 66,
+      "moving": 0,
+      "pos": 34,
       "pushed": false,
       "reversePending": false,
+      "serial": 2,
       "teleported": false,
       "z": 1
     }
   ],
   "chipDir": 8,
   "chipMoveKind": "planar",
-  "chipMoving": 2,
-  "chipPos": 34,
+  "chipMoving": 0,
+  "chipPos": 33,
   "chipPushing": false,
   "chipZ": 1,
   "currentInputCode": 0,
-  "endGameAnimationFrame": null,
-  "endGameAnimationTileId": null,
-  "endGameResult": null,
-  "endGameTicksElapsed": null,
+  "endGameAnimationFrame": 8,
+  "endGameAnimationTileId": 118,
+  "endGameResult": "failed",
+  "endGameTicksElapsed": 3,
   "lastInput": {
     "inputCode": 0,
     "inputName": "none",
@@ -15428,8 +15429,8 @@
       "id": -1,
       "layer": -1,
       "position": {
-        "pos": 34,
-        "x": 2,
+        "pos": 33,
+        "x": 1,
         "y": 1
       },
       "source": "view",
@@ -15458,7 +15459,7 @@
       "name": "none"
     },
     "lynxRuntimeState": {
-      "chipPos": 34,
+      "chipPos": 33,
       "chipRuntime": {
         "chipIgnoreIceFromAir": false,
         "chipSlideToken": false,
@@ -15468,14 +15469,28 @@
         "trapReleaseCantMoveThisTick": false
       },
       "chipZ": 1,
+      "nextActorSerial": 3,
       "portableTools": {
         "nextPortableItemSerial": 1,
         "portableItems": [],
         "primedToolDrop": null
       },
+      "statefulActors": {
+        "byActorSerial": {
+          "$type": "map",
+          "entries": []
+        }
+      },
       "toggleWallsPending": false,
       "visuals": {
-        "animations": [],
+        "animations": [
+          {
+            "frame": 8,
+            "pos": 34,
+            "tileId": 118,
+            "z": 1
+          }
+        ],
         "tileOverlays": []
       }
     },
@@ -15988,7 +16003,7 @@
           },
           "top": {
             "id": 1,
-            "state": 0
+            "state": 32
           }
         },
         {
@@ -16003,7 +16018,7 @@
           },
           "top": {
             "id": 1,
-            "state": 0
+            "state": 32
           }
         },
         {
@@ -16483,7 +16498,7 @@
           },
           "top": {
             "id": 1,
-            "state": 64
+            "state": 0
           }
         },
         {
@@ -30844,7 +30859,7 @@
       ],
       "creatureCount": 0,
       "creaturesHash": "14650fb0739d0383",
-      "hash": "6bcce79085632a43",
+      "hash": "fc565340045136c3",
       "layers": [
         {
           "cells": [
@@ -31355,7 +31370,7 @@
               },
               "top": {
                 "id": 1,
-                "state": 0
+                "state": 32
               }
             },
             {
@@ -31370,7 +31385,7 @@
               },
               "top": {
                 "id": 1,
-                "state": 0
+                "state": 32
               }
             },
             {
@@ -31850,7 +31865,7 @@
               },
               "top": {
                 "id": 1,
-                "state": 64
+                "state": 0
               }
             },
             {
@@ -46248,10 +46263,10 @@
       "secondsPlayed": 0,
       "tick": 2,
       "timeLimit": 4000,
-      "timeOffset": 0
+      "timeOffset": -2
     },
     "view": {
-      "x": 14,
+      "x": 8,
       "y": 8
     }
   }

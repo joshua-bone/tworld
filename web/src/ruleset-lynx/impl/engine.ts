@@ -1596,11 +1596,21 @@ function failLynxChip(
       phase: "terminal-latch",
     });
   }
+  if (reason === "collided" && chipMoving === 8 && !preserveCollidedActor) {
+    // Lynx rewinds the actor starting the step. A creature already on the
+    // contested tile stays there, even if it is partway through its move.
+    if (collidedActor?.pos === chipPos) {
+      collidedActor.moving = 0;
+    }
+    chipPos = nextPosition(chipPos, backDirection(chipDir), MS_GRID_WIDTH);
+  }
   if (collidedActor && !collidedActor.hidden && !preserveCollidedActor) {
     removeTopTileFlags(state.map.cells, collidedActor.pos, LYNX_CELL_FLAG.Claimed);
     removeLynxActor(state, actors, collidedActor, LYNX_ANIMATION_TILE.Entity_Explosion);
   }
 
+  // Chip's animation is rendered separately from the creature animations.
+  addTopTileFlags(state.map.cells, chipPos, LYNX_CELL_FLAG.Animated);
   let animationTileId: number = LYNX_ANIMATION_TILE.Entity_Explosion;
   switch (reason) {
     case "drowned":
@@ -1642,9 +1652,11 @@ function finalizeLynxEndGame(
     return { endGameTicksElapsed, endGameResult };
   }
 
-  state.timer.timeOffset = endGameTicksElapsed <= 1 ? 0 : -(endGameTicksElapsed - 1);
+  // Death starts the countdown immediately. An exit starts it on the next tick.
+  const countdownTicks = endGameTicksElapsed + (endGameResult === "failed" ? 1 : 0);
+  state.timer.timeOffset = Math.min(0, 1 - countdownTicks);
   endGameTicksElapsed += 1;
-  if (endGameTicksElapsed > 13) {
+  if (countdownTicks >= 13) {
     state.status = endGameResult;
   }
 
@@ -4485,6 +4497,9 @@ function runLynxInitialHousekeepingPhase(runtime: LynxAdvanceTickRuntime): void 
   recordLynxTickPhase(runtime, TURN_DEBUG_PHASE.postInputLatch, runtime.currentInputCode);
   runtime.state.soundEffects &= ~LYNX_ONE_SHOT_MASK;
   runLynxInitialHousekeeping(runtime.state, runtime.actors);
+  if (runtime.endGameAnimationFrame === 0) {
+    removeTopTileFlags(lynxCellsForZ(runtime.state.map, runtime.chipZ), runtime.chipPos, LYNX_CELL_FLAG.Animated);
+  }
   runtime.endGameAnimationFrame = advanceLynxEndGameAnimationFrame(
     runtime.endGameResult,
     runtime.endGameAnimationFrame,
@@ -5453,17 +5468,20 @@ function runLynxReplayTraceDebugInternal(
   }
 
   const steps: GameDebugTrace["steps"] = [];
+  let stepCount = 0;
 
   for (let tick = 0; tick < maxTicks; tick += 1) {
     const scheduled = scheduledInputForTick(commands, tick);
     const phases: GameDebugPhaseSnapshot[] = [];
+    const capture = includeStep(tick);
+    stepCount += 1;
     token = advanceLynxInteractiveTick(
       token,
       scheduled ? scheduled.inputCode : null,
-      createArrayTurnDebugPhaseRecorder(phases),
+      capture ? createArrayTurnDebugPhaseRecorder(phases) : null,
     );
 
-    if (includeStep(tick)) {
+    if (capture) {
       steps.push({
         ...engineStateToSnapshot(
           token.state,
@@ -5486,6 +5504,7 @@ function runLynxReplayTraceDebugInternal(
     initialDebugState,
     steps,
     result: {
+      stepCount,
       status: token.state.status,
       finalTick: token.state.timer.tick,
     },
