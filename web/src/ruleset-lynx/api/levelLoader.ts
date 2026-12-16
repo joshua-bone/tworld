@@ -27,10 +27,14 @@ export function prepareLoadedLynxLevel(
   return prepareLynxLevel(decodeLoadedLynxLevelData(loaded, registration));
 }
 
-export function createLynxLevelLoadRegistration(registration: MsLevelDecodeRegistration): LynxLevelLoadRegistration {
+export function createLynxLevelLoadRegistration(
+  registration: MsLevelDecodeRegistration,
+  profile: "classic" | "extended" = "classic",
+): LynxLevelLoadRegistration {
+  const prepare = (decoded: DecodedLynxLevelData) => prepareLynxLevel(decoded, profile);
   return {
     decodeLoadedLevel: (loaded) => decodeLoadedLynxLevelData(loaded, registration),
-    prepareDecodedLevel: prepareLynxLevel,
-    prepareLoadedLevel: (loaded) => prepareLoadedLynxLevel(loaded, registration),
+    prepareDecodedLevel: prepare,
+    prepareLoadedLevel: (loaded) => prepare(decodeLoadedLynxLevelData(loaded, registration)),
   };
 }
