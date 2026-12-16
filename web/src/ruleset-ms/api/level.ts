@@ -54,6 +54,8 @@ export interface MsLevel {
   petCarrierOccupants?: MsPetCarrierLoadEntry[];
   statusFlags: number;
   layers?: MsLevelLayer[];
+  /** Field 10 marks cells as processed before the legacy MS player scan. */
+  datCreatureOrder?: boolean;
 }
 
 export interface DecodedMsLevelLayerData {
@@ -492,5 +494,6 @@ export function prepareMsLevel(decoded: DecodedMsLevelData): MsLevel {
     petCarrierOccupants: layers[0]?.petCarrierOccupants ?? [],
     statusFlags: decoded.badTiles ? MS_STATUS_FLAG.BadTiles : 0,
     layers: hasExplicitLayers ? layers : undefined,
+    datCreatureOrder: sourceLayers.length === 1,
   };
 }

@@ -10,6 +10,7 @@ import { MS_GRID_HEIGHT, MS_GRID_WIDTH, MS_TILE } from "@ruleset-ms/api/tiles";
 export interface LynxTeleportActor {
   serial?: number;
   isAnimation?: boolean;
+  animationReserved?: boolean;
   id: number;
   pos: number;
   z?: number;
@@ -34,6 +35,7 @@ export interface LynxTeleportContext {
   markChipTeleported(): void;
   markChipStuck(): void;
   settleChipTeleportDrop(originPos: number, originZ: number): void;
+  moveAnimation?(actor: LynxTeleportActor, destination: number): void;
   recordActorTeleport?(actor: LynxTeleportActor, originPos: number, destinationPos: number): void;
 }
 
@@ -163,11 +165,19 @@ export function resolveLynxTeleports(
 ): number {
   for (let index = context.actors.length - 1; index >= 0; index -= 1) {
     const actor = context.actors[index]!;
-    if (actor.hidden || actor.moving > 0) {
+    if ((actor.hidden && !actor.animationReserved) || actor.moving > 0) {
       continue;
     }
     context.withLayer(actor.z ?? 1, () => {
       if (!actorFloorImpactTeleports(lynxTilePostEntryAction(topTileIdOr(context.state.map.cells, actor.pos, MS_TILE.Empty)) ?? "none")) {
+        return;
+      }
+      if (actor.hidden) {
+        // The original reuses the creature slot for its animation. It
+        // still claims teleport destinations in reverse creature order.
+        const sprite = { ...actor, isAnimation: true, hidden: false, teleported: false };
+        resolveLynxActorTeleport(context, sprite);
+        if (sprite.pos !== actor.pos) context.moveAnimation?.(actor, sprite.pos);
         return;
       }
       resolveLynxActorTeleport(context, actor);

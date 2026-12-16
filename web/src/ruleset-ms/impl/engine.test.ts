@@ -16,7 +16,7 @@ import {
   runMsReplayTrace,
   runMsReplayTraceDebug,
 } from "@ruleset-ms/impl/engine";
-import type { MsLevel } from "@ruleset-ms/api/level";
+import { prepareMsLevel, type MsLevel } from "@ruleset-ms/api/level";
 import {
   MS_DIRECTION,
   MS_FLOOR_STATE,
@@ -83,6 +83,21 @@ function advanceMsTicksForTest(
 }
 
 describe("MS engine regressions", () => {
+  it("treats Chip in the DAT creature list as an inert entry, not the player start", () => {
+    const cells = createEmptyCells();
+    const listed = pos(3, 3);
+    cells[listed]!.top.id = msCreatureTile(MS_TILE.Chip, MS_DIRECTION.west);
+    const level = prepareMsLevel({
+      ...createLevel({ cells, creaturePositions: [listed] }),
+      timeLimitSeconds: 100,
+      badTiles: false,
+      layers: undefined,
+    });
+    const session = advanceMsTicksForTest(createMsInteractiveSession(createRequest(), level), 4);
+    expect(session.state.internal.chipPos).toBe(0);
+    expect(session.state.internal.creatures).toMatchObject([{ id: MS_TILE.Chip, pos: listed, dir: MS_DIRECTION.west }]);
+  });
+
   it("preserves cloned runtime map layers and z-aware connection metadata during initialization", () => {
     const cells = createEmptyCells();
     const upperCells = createEmptyCells().map((cell) => ({
