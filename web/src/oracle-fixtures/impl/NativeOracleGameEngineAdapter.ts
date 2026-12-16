@@ -24,6 +24,8 @@ const EXPECTED_ORACLE_STDERR_PATTERNS = [
   /solution file.*was recorded for a different level set/,
   /invalid cloner wiring: no button at \(\d+ \d+\)/,
   /disabling miswired cloner button at \(\d+ \d+\)/,
+  // Legacy MS skips empty entries in the DAT creature list and continues loading.
+  /^\[(?:[^\]\r\n]*[\\/])?mslogic\.c:\d+\] level \d+: no creature at location \(\d+ \d+\)$/,
 ] as const;
 
 export function isExpectedOracleStderrLine(line: string): boolean {
