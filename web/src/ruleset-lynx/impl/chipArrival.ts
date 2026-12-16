@@ -239,8 +239,8 @@ export function applyCompletedLynxChipMove(
   if (lynxButtonAction(resolvedFloorAfterMove) === "spring-trap") {
     context.springTrap(chipPos);
   }
-  if (isLynxIce(resolvedFloorAfterMove)) {
-    chipDir = chipMoveKind === "air" ? chipDir : context.applyIceWallTurn(chipDir, resolvedFloorAfterMove);
+  if (chipMoveKind !== "air" && isLynxIce(resolvedFloorAfterMove) && !context.hasBoot(MS_TILE.Boots_Ice)) {
+    chipDir = context.applyIceWallTurn(chipDir, resolvedFloorAfterMove);
   }
 
   return {
