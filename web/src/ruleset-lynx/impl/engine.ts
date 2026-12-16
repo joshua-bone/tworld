@@ -2237,7 +2237,7 @@ function probeLynxChipMoveDirection(
   actors: LynxRuntimeActor[],
   chipPos: number,
   dir: number,
-  mode: "probe" | "attempt" = "probe",
+  mode: "probe" | "attempt" | "direct" = "probe",
 ) {
   const chipTeleported = lynxChipRuntime(state).chipTeleported;
   return probeLynxChipMoveDirectionWithContext(
@@ -2257,16 +2257,19 @@ function probeLynxChipMoveDirection(
         chipTeleported && lynxTeleportExitCollisionAllowsEntry(state, target, interaction),
       canPushBlock: (block, probeDir) => {
         if (block.hidden || block.moving > 0 || (block.deferPush && !chipTeleported)) return false;
+        // choosechipmove probes both diagonal legs before springtrap releases the block.
+        // A held button may free it for straight movement later in the tick.
+        const allowRelease = mode === "direct" || block.id !== MS_TILE.Block;
         const canPush = canLynxRuntimeActorStartMovement(
           state,
           level,
           actors,
           block,
           probeDir,
-          isLynxHeldOpenTrapBlock(state, level, actors, block),
+          allowRelease && isLynxHeldOpenTrapBlock(state, level, actors, block),
         );
         // canpushblock turns a stationary block even on a failed diagonal leg.
-        // On a closed trap this direction determines the next release.
+        // On a trap this direction determines the next release.
         if (mode === "attempt" && !canPush && block.id === MS_TILE.Block) block.dir = probeDir;
         return canPush;
       },
@@ -2416,7 +2419,7 @@ function previewLynxChipPushRequest(
     return false;
   }
 
-  const probe = probeLynxChipMoveDirection(state, level, actors, chipPos, inputCode);
+  const probe = probeLynxChipMoveDirection(state, level, actors, chipPos, inputCode, "direct");
   if (probe.pushBlockPos !== null) {
     return queuePendingLynxBlockPush(state, level, actors, probe.pushBlockPos, inputCode);
   }
