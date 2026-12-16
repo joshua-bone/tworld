@@ -134,6 +134,16 @@ export function lynxChipTargetCellStopsOnPush(probe: LynxChipTargetCellProbe): b
   return probe.status === LYNX_CHIP_TARGET_CELL_PROBE.pushOnly;
 }
 
+// A teleport scan can clear the claim on a tile whose block never moved.
+// Legacy canmakemove looks up the visible block directly for Chip.
+export function lynxChipPushTarget<T extends { id: number; hidden: boolean }>(
+  target: OccupancyTarget<T>,
+): T | null {
+  const actor = target.runtimeActor;
+  if (!actor || actor.hidden) return null;
+  return actor.id === MS_TILE.Block || (target.claimed && isMsBlockActorId(actor.id)) ? actor : null;
+}
+
 export function probeLynxChipMoveDirectionWithContext<
   TActor extends LynxChipMoveProbeActor,
   TPortableItem extends LynxChipMoveProbePortableItem,
@@ -172,8 +182,9 @@ export function probeLynxChipMoveDirectionWithContext<
   const targetOccupancy = context.queryTargetOccupancy(targetPos);
   const targetProbe = context.probeTargetCell(targetPos, dir, targetOccupancy.claimed);
 
-  if (targetOccupancy.claimed && targetOccupancy.runtimeActor && isMsBlockActorId(targetOccupancy.runtimeActor.id)) {
-    const canPush = lynxChipTargetCellAllowsPush(targetProbe) && context.canPushBlock(targetOccupancy.runtimeActor, dir);
+  const block = lynxChipPushTarget(targetOccupancy);
+  if (block) {
+    const canPush = lynxChipTargetCellAllowsPush(targetProbe) && context.canPushBlock(block, dir);
     const pushStopsBeforeEntry = canPush && lynxChipTargetCellStopsOnPush(targetProbe);
     const canEnter = canPush && !pushStopsBeforeEntry;
     return {

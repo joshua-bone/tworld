@@ -1857,6 +1857,32 @@ describe("runLynxInputTrace", () => {
     expect(trace.steps[5]!.chip!.position.pos).toBe(51);
   });
 
+  it.each([
+    ["south", MS_DIRECTION.south, 963],
+    ["southeast", MS_DIRECTION.south | MS_DIRECTION.east, 964],
+  ] as const)("respects a visible block left unclaimed by a teleport scan when moving %s", (_, input, expected) => {
+    const session = createLynxInteractiveSession(
+      createRequest(),
+      createLevel([
+        createCell(963, msCreatureTile(MS_TILE.Chip, MS_DIRECTION.south)),
+        createCell(964, MS_TILE.Empty),
+        createCell(994, MS_TILE.Wall),
+        createCell(995, msCreatureTile(MS_TILE.Block, MS_DIRECTION.west), MS_TILE.Teleport),
+        createCell(65, MS_TILE.Wall),
+        createCell(66, msCreatureTile(MS_TILE.Block, MS_DIRECTION.west), MS_TILE.Teleport),
+      ]),
+    );
+
+    // Both exits face walls. The second scan clears the first block's claim.
+    const scanned = advanceLynxInteractiveSession(session, 0);
+    expect(scanned.state.map.cells[995]!.top.state & LYNX_CELL_FLAG.Claimed).toBe(0);
+    expect(scanned.actors.some((actor) => actor.pos === 995 && !actor.hidden)).toBe(true);
+
+    const next = advanceLynxInteractiveSession(scanned, input);
+    expect(next.endGameResult).toBeNull();
+    expect(next.chipPos).toBe(expected);
+  });
+
   it("carries a dormant block out of a teleport after its direction is latched", () => {
     const session = createLynxInteractiveSession(
       createRequest(),
