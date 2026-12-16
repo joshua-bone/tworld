@@ -80,6 +80,7 @@ function syntheticLevelBytes(input: {
 }): Uint8Array {
   const upper = encodedPlane(input.top);
   const lower = encodedPlane(input.bottom ?? new Map());
+  // In MS a listed Chip becomes an inert actor. Only list the other creatures.
   const creaturePayload = input.creaturePositions.flatMap((pos) => [pos % 32, Math.floor(pos / 32)]);
   const clonerPayload = (input.cloners ?? []).flatMap(({ from, to }) => [
     from % 32,
@@ -434,7 +435,7 @@ describe.each([
       top: new Map([
         [chipPos, msCreatureTile(MS_TILE.Chip, MS_DIRECTION.east)],
       ]),
-      creaturePositions: [chipPos],
+      creaturePositions: [],
     });
     const invalidBytes = syntheticLevelBytes({
       top: new Map([
@@ -443,7 +444,7 @@ describe.each([
       bottom: new Map([
         [invalidPos, MS_TILE.CloneMachine],
       ]),
-      creaturePositions: [chipPos],
+      creaturePositions: [],
     });
     const validSource = await buildSyntheticSource(
       target,
@@ -484,7 +485,7 @@ describe.each([
       top: new Map([
         [chipPos, msCreatureTile(MS_TILE.Chip, MS_DIRECTION.east)],
       ]),
-      creaturePositions: [chipPos],
+      creaturePositions: [],
     });
     const source = await buildSyntheticSource(target, `${target}-standard-source-scope`, standardBytes);
     const expandedUpper = syntheticLevelBytes({
@@ -492,7 +493,7 @@ describe.each([
         [chipPos, msCreatureTile(MS_TILE.Chip, MS_DIRECTION.east)],
         [expandedPos, MS_TILE.Sandbag],
       ]),
-      creaturePositions: [chipPos],
+      creaturePositions: [],
     });
     const expandedLower = syntheticLevelBytes({
       top: new Map([
@@ -501,7 +502,7 @@ describe.each([
       bottom: new Map([
         [expandedPos, MS_TILE.Sandbag],
       ]),
-      creaturePositions: [chipPos],
+      creaturePositions: [],
     });
     const cases = [
       { levelData: expandedUpper, layerData: [expandedUpper], z: 1, plane: "upper" },
@@ -935,7 +936,7 @@ describe.each([
     const source = await buildSyntheticSource(target, `${target}-semantic-cells`, syntheticLevelBytes({
       top,
       bottom,
-      creaturePositions: [chipPos, trappedActorPos],
+      creaturePositions: [trappedActorPos],
     }));
     const runtime = create();
     const run = await runtime.startManual(source);
@@ -997,7 +998,7 @@ describe.each([
         [buttonPos, MS_TILE.Button_Green],
         [switchWallPos, MS_TILE.SwitchWall_Closed],
       ]),
-      creaturePositions: [chipPos],
+      creaturePositions: [],
     }));
     const switchPlacement = source.levelFacts.facts.payload.placements.find((placement) => (
       placement.descriptor.semanticType === "cc1:switchwall-closed"
@@ -1075,7 +1076,7 @@ describe.each(["ms", "lynx"] as const)("%s P2B focused causal seams", (target) =
         [chipPos, msCreatureTile(MS_TILE.Chip, MS_DIRECTION.east)],
         [bombPos, MS_TILE.Bomb],
       ]),
-      creaturePositions: [chipPos],
+      creaturePositions: [],
     }));
     const bombPlacement = source.levelFacts.facts.payload.placements.find((placement) => (
       placement.descriptor.coordinate.x === bombPos % 32
@@ -1129,7 +1130,7 @@ describe.each(["ms", "lynx"] as const)("%s P2B focused causal seams", (target) =
         [ballPos, msCreatureTile(MS_TILE.Ball, MS_DIRECTION.east)],
         [waterPos, MS_TILE.Water],
       ]),
-      creaturePositions: [chipPos, ballPos],
+      creaturePositions: [ballPos],
     }));
     const waterPlacement = source.levelFacts.facts.payload.placements.find((placement) => (
       placement.descriptor.coordinate.x === waterPos % 32
@@ -1168,7 +1169,7 @@ describe.each(["ms", "lynx"] as const)("%s P2B focused causal seams", (target) =
     const chipPos = 33;
     const source = await buildSyntheticSource(target, `${target}-causal-timeout`, syntheticLevelBytes({
       top: new Map([[chipPos, msCreatureTile(MS_TILE.Chip, MS_DIRECTION.east)]]),
-      creaturePositions: [chipPos],
+      creaturePositions: [],
       timeLimitSeconds: 1,
     }));
     const runtime = createRuntime();
@@ -1204,7 +1205,7 @@ describe.each(["ms", "lynx"] as const)("%s P2B focused causal seams", (target) =
         [chipPos, msCreatureTile(MS_TILE.Chip, MS_DIRECTION.east)],
         [wallPos, MS_TILE.Wall],
       ]),
-      creaturePositions: [chipPos],
+      creaturePositions: [],
     }));
     const runtime = createRuntime();
     const manual = await runtime.startManual(source);
@@ -1241,7 +1242,7 @@ describe.each(["ms", "lynx"] as const)("%s P2B focused causal seams", (target) =
 
     const boundarySource = await buildSyntheticSource(target, `${target}-causal-boundary`, syntheticLevelBytes({
       top: new Map([[0, msCreatureTile(MS_TILE.Chip, MS_DIRECTION.north)]]),
-      creaturePositions: [0],
+      creaturePositions: [],
     }));
     const boundary = await runtime.startManual(boundarySource);
     await runtime.advanceTick(boundary, {
@@ -1265,7 +1266,7 @@ describe.each(["ms", "lynx"] as const)("%s P2B focused causal seams", (target) =
         [chipPos, msCreatureTile(MS_TILE.Chip, MS_DIRECTION.east)],
         [slidePos, MS_TILE.Slide_East],
       ]),
-      creaturePositions: [chipPos],
+      creaturePositions: [],
     }));
     const runtime = createRuntime();
     const run = await runtime.startManual(source);
@@ -1303,7 +1304,7 @@ describe.each(["ms", "lynx"] as const)("%s P2B focused causal seams", (target) =
         [clonerPos, msCreatureTile(MS_TILE.Fireball, MS_DIRECTION.east)],
       ]),
       bottom: new Map([[clonerPos, MS_TILE.CloneMachine]]),
-      creaturePositions: [chipPos, clonerPos],
+      creaturePositions: [clonerPos],
       cloners: [{ from: buttonPos, to: clonerPos }],
     }));
     const clonerPlacement = source.levelFacts.facts.payload.placements.find((placement) => (
@@ -1391,7 +1392,7 @@ describe.each(["ms", "lynx"] as const)("%s P2B focused causal seams", (target) =
         [chipPos, msCreatureTile(MS_TILE.Chip, MS_DIRECTION.east)],
         [chipPickupPos, MS_TILE.ICChip],
       ]),
-      creaturePositions: [chipPos],
+      creaturePositions: [],
     }));
     const runtime = createRuntime();
     const run = await runtime.startManual(source);
@@ -1436,7 +1437,7 @@ describe.each(["ms", "lynx"] as const)("%s P2B focused causal seams", (target) =
         [clonerPos, msCreatureTile(MS_TILE.Fireball, MS_DIRECTION.east)],
       ]),
       bottom: new Map([[clonerPos, MS_TILE.CloneMachine]]),
-      creaturePositions: [chipPos, clonerPos],
+      creaturePositions: [clonerPos],
       traps: [{ from: brownButtonPos, to: trapPos }],
       cloners: [{ from: redButtonPos, to: clonerPos }],
     }));
@@ -1512,7 +1513,7 @@ describe.each(["ms", "lynx"] as const)("%s P2B focused causal seams", (target) =
         [fakeWallPos, MS_TILE.BlueWall_Fake],
         [popupWallPos, MS_TILE.PopupWall],
       ]),
-      creaturePositions: [chipPos],
+      creaturePositions: [],
     }));
     const runtime = createRuntime();
     const run = await runtime.startManual(source);
@@ -1582,7 +1583,7 @@ describe("MS P2B valid buried-cloner block lineage", () => {
         [clonerPos, MS_TILE.Block_Static],
       ]),
       bottom: new Map([[clonerPos, MS_TILE.CloneMachine]]),
-      creaturePositions: [chipPos, clonerPos],
+      creaturePositions: [clonerPos],
     }));
     const clonerPlacement = source.levelFacts.facts.payload.placements.find((placement) => (
       placement.descriptor.coordinate.x === clonerPos % 32
@@ -1651,7 +1652,7 @@ describe("P2B cross-target clone lineage identity", () => {
         [clonerPos, msCreatureTile(MS_TILE.Fireball, MS_DIRECTION.east)],
       ]),
       bottom: new Map([[clonerPos, MS_TILE.CloneMachine]]),
-      creaturePositions: [chipPos, clonerPos],
+      creaturePositions: [clonerPos],
       cloners: [{ from: buttonPos, to: clonerPos }],
     });
     const actorIds: string[] = [];
@@ -1694,7 +1695,7 @@ describe("MS P2A materialized actor identity", () => {
         [entryTeleportPos, MS_TILE.Teleport],
         [destinationTeleportPos, MS_TILE.Teleport],
       ]),
-      creaturePositions: [chipPos],
+      creaturePositions: [],
     }));
     const blockPlacement = source.levelFacts.facts.payload.placements.find((placement) => (
       placement.descriptor.semanticType === "cc1:block"
@@ -1747,7 +1748,7 @@ describe("MS P2A materialized actor identity", () => {
         [ballPos, msCreatureTile(MS_TILE.Ball, MS_DIRECTION.east)],
         [clonerPos, MS_TILE.CloneMachine],
       ]),
-      creaturePositions: [chipPos, ballPos],
+      creaturePositions: [ballPos],
     }));
     const ballPlacement = source.levelFacts.facts.payload.placements.find((placement) => (
       placement.descriptor.coordinate.x === ballPos % 32
@@ -1811,7 +1812,7 @@ describe("MS P2A materialized actor identity", () => {
           [exitPos, landingTile],
         ]),
         bottom: new Map([[clonerPos, MS_TILE.CloneMachine]]),
-        creaturePositions: [chipPos, clonerPos],
+        creaturePositions: [clonerPos],
       }));
       const sourcePlacement = source.levelFacts.facts.payload.placements.find((placement) => (
         placement.descriptor.coordinate.x === clonerPos % 32
@@ -1903,7 +1904,7 @@ describe("Lynx P2A contained dormant block projection", () => {
         [clonerPos, MS_TILE.Block_Static],
       ]),
       bottom: new Map([[clonerPos, MS_TILE.CloneMachine]]),
-      creaturePositions: [chipPos],
+      creaturePositions: [],
     }));
     const sourcePlacement = source.levelFacts.facts.payload.placements.find((placement) => (
       placement.descriptor.coordinate.x === clonerPos % 32
