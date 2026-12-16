@@ -9,6 +9,7 @@ import { MS_GRID_HEIGHT, MS_GRID_WIDTH, MS_TILE } from "@ruleset-ms/api/tiles";
 
 export interface LynxTeleportActor {
   serial?: number;
+  isAnimation?: boolean;
   id: number;
   pos: number;
   z?: number;
@@ -17,6 +18,8 @@ export interface LynxTeleportActor {
   hidden: boolean;
   moving: number;
 }
+
+export type LynxTeleportAnimation = Pick<LynxTeleportActor, "id" | "hidden">;
 
 export interface LynxTeleportContext {
   state: EngineState;
@@ -146,7 +149,7 @@ export function resolveLynxActorTeleport(
 
     addTopTileFlags(context.state.map.cells, actor.pos, LYNX_CELL_FLAG.Claimed);
     actor.teleported = true;
-    context.recordActorTeleport?.(actor, origin, actor.pos);
+    if (!actor.isAnimation) context.recordActorTeleport?.(actor, origin, actor.pos);
     return;
   }
 }
@@ -156,6 +159,7 @@ export function resolveLynxTeleports(
   chipPos: number,
   chipDir: number,
   chipMoving: number,
+  animation: LynxTeleportAnimation | null = null,
 ): number {
   for (let index = context.actors.length - 1; index >= 0; index -= 1) {
     const actor = context.actors[index]!;
@@ -172,8 +176,16 @@ export function resolveLynxTeleports(
 
   if (
     chipMoving === 0 &&
+    !animation?.hidden &&
     actorFloorImpactTeleports(lynxTilePostEntryAction(topTileIdOr(context.state.map.cells, chipPos, MS_TILE.Empty)) ?? "none")
   ) {
+    // In legacy Lynx the animation reuses Chip's creature slot. Once the
+    // slot changes identity it probes exits as a creature, without Chip effects.
+    if (animation) {
+      const sprite = { ...animation, isAnimation: true, pos: chipPos, dir: chipDir, moving: 0, teleported: false };
+      resolveLynxActorTeleport(context, sprite);
+      return sprite.pos;
+    }
     const teleportOriginPos = chipPos;
     const teleportOriginZ = context.activeLayerZ();
     chipPos = resolveLynxChipTeleport(context, chipPos, chipDir);

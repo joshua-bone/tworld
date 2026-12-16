@@ -189,6 +189,7 @@ import {
 } from "@ruleset-lynx/impl/portableToolActions";
 import {
   resolveLynxTeleports as resolveLynxTeleportsWithContext,
+  type LynxTeleportAnimation,
   type LynxTeleportContext,
 } from "@ruleset-lynx/impl/teleports";
 import {
@@ -209,6 +210,7 @@ import {
 } from "@ruleset-lynx/impl/turnState";
 import {
   lynxActorEntryMask,
+  lynxCreatureMovementMask,
   lynxActorMovementStrategyId,
   lynxBlockMovementMask,
   lynxButtonAction,
@@ -1970,8 +1972,8 @@ function createLynxPostMoveContext(
     springTrap: (pos: number) => {
       springLynxTrap(state, level, actors, pos);
     },
-    resolveTeleports: (chipPos: number, chipDir: number, chipMoving: number) =>
-      resolveLynxTeleports(state, level, actors, chipPos, chipDir, chipMoving),
+    resolveTeleports: (chipPos: number, chipDir: number, chipMoving: number, animation: LynxTeleportAnimation | null) =>
+      resolveLynxTeleports(state, level, actors, chipPos, chipDir, chipMoving, animation),
     clearDeferredBlockPushes: () => {
       clearDeferredLynxBlockPushes(actors);
     },
@@ -2912,8 +2914,16 @@ function createLynxTeleportContext(state: EngineState, level: LynxLevel, actors:
     chipTeleportLandingIsClear: (teleportPos) => chipCanOccupyLynxTeleport(state, actors, teleportPos),
     canChipEnter: (pos, dir) => canLynxChipEnterTeleportExitCell(state, actors, pos, dir),
     claimedChipTeleportExitIsValid: (exitPos, dir) => claimedLynxChipTeleportExitIsValid(state, level, actors, exitPos, dir),
-    canActorExitTeleport: (actor) =>
-      canLynxRuntimeActorStartMovement(
+    canActorExitTeleport: (actor) => {
+      if (actor.isAnimation) {
+        // Sprite IDs overlap extended actors. Legacy canmakemove uses
+        // ordinary creature terrain rules and checks the exit claim.
+        const exit = advanceToCell(state.map.cells, actor.pos, actor.dir, MS_GRID_WIDTH, MS_GRID_HEIGHT);
+        if (!exit || hasTopTileFlags(state.map.cells, exit.pos, LYNX_CELL_FLAG.Claimed)) return false;
+        const floor = effectiveLynxTargetTileId(state, exit.cell.top.id);
+        return floor !== MS_TILE.Fire && (lynxCreatureMovementMask(floor) & actor.dir) !== 0;
+      }
+      return canLynxRuntimeActorStartMovement(
         state,
         level,
         actors,
@@ -2923,7 +2933,8 @@ function createLynxTeleportContext(state: EngineState, level: LynxLevel, actors:
         false,
         null,
         "probe",
-      ),
+      );
+    },
     markChipTeleported: () => {
       lynxChipRuntime(state).chipTeleported = true;
       state.soundEffects |= 1 << LYNX_SOUND.Teleporting;
@@ -2968,6 +2979,7 @@ function resolveLynxTeleports(
   chipPos: number,
   chipDir: number,
   chipMoving: number,
+  animation: LynxTeleportAnimation | null,
 ): number {
   const originPos = chipPos;
   const z = activeLynxLayerZ(state);
@@ -2976,8 +2988,9 @@ function resolveLynxTeleports(
     chipPos,
     chipDir,
     chipMoving,
+    animation,
   );
-  if (destinationPos !== originPos) {
+  if (!animation && destinationPos !== originPos) {
     recordHintTrail(state, levelHintTextAtZ(level, z), destinationPos, z);
     recordLynxNativeCausalEvent(state, {
       kind: "teleport",
@@ -4508,13 +4521,6 @@ function runLynxInitialHousekeepingPhase(runtime: LynxAdvanceTickRuntime): void 
   recordLynxTickPhase(runtime, TURN_DEBUG_PHASE.postInputLatch, runtime.currentInputCode);
   runtime.state.soundEffects &= ~LYNX_ONE_SHOT_MASK;
   runLynxInitialHousekeeping(runtime.state, runtime.actors);
-  if (runtime.endGameAnimationFrame === 0) {
-    removeTopTileFlags(lynxCellsForZ(runtime.state.map, runtime.chipZ), runtime.chipPos, LYNX_CELL_FLAG.Animated);
-  }
-  runtime.endGameAnimationFrame = advanceLynxEndGameAnimationFrame(
-    runtime.endGameResult,
-    runtime.endGameAnimationFrame,
-  );
   if (
     runtime.endGameTicksElapsed === null &&
     runtime.state.timer.timeLimit > 0 &&
@@ -4533,12 +4539,19 @@ function runLynxInitialHousekeepingPhase(runtime: LynxAdvanceTickRuntime): void 
       "outoftime",
     );
     runtime.chipPos = timedOut.chipPos;
-    runtime.chipMoving = 0;
     runtime.endGameTicksElapsed = timedOut.endGameTicksElapsed;
     runtime.endGameResult = timedOut.endGameResult;
     runtime.endGameAnimationTileId = timedOut.endGameAnimationTileId;
     runtime.endGameAnimationFrame = timedOut.endGameAnimationFrame;
   }
+  // Legacy housekeeping starts a timeout explosion before advancing animations.
+  if (runtime.endGameAnimationFrame === 0) {
+    removeTopTileFlags(lynxCellsForZ(runtime.state.map, runtime.chipZ), runtime.chipPos, LYNX_CELL_FLAG.Animated);
+  }
+  runtime.endGameAnimationFrame = advanceLynxEndGameAnimationFrame(
+    runtime.endGameResult,
+    runtime.endGameAnimationFrame,
+  );
   advanceLynxAnimations(runtime.state, runtime.actors);
   if (runtime.replayMode && runtime.scheduledInputCode !== null) {
     runtime.state.replay.cursor += 1;
@@ -4891,7 +4904,9 @@ function runLynxCreatureMovementPhase(runtime: LynxAdvanceTickRuntime): void {
     teleportOccupants,
   );
   runtime.chipPos = collision.chipPos;
-  runtime.chipMoving = collision.endGameTicksElapsed !== null ? 0 : runtime.chipMoving;
+  // removecreature rewinds a just-started step, but preserves a partial
+  // offset throughout the explosion, including the teleport phase.
+  if (collision.endGameResult === "failed" && runtime.chipMoving === 8) runtime.chipMoving = 0;
   runtime.endGameTicksElapsed = collision.endGameTicksElapsed;
   runtime.endGameResult = collision.endGameResult;
   runtime.endGameAnimationTileId = collision.endGameAnimationTileId;

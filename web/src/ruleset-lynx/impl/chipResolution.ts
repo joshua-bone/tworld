@@ -4,6 +4,7 @@ import { canAdvancePosition, nextPosition } from "@game-core/impl/grid";
 import { mapHash } from "@game-core/impl/hash";
 import { advanceTimer, syncTimerSecondsPlayed } from "@game-core/impl/timer";
 import { lynxButtonAction, lynxChipMoveSoundAction, lynxTileHasTag } from "@ruleset-lynx/impl/catalog";
+import type { LynxTeleportAnimation } from "@ruleset-lynx/impl/teleports";
 import type {
   LynxEndGameResult,
   LynxEndGameState,
@@ -25,7 +26,7 @@ export interface LynxPostMoveResolutionContext {
   ): LynxEndGameState & { chipPos: number; chipDir: number };
   chipMovementSpeed(floorId: number, moveKind?: LynxMoveKind): number;
   springTrap(pos: number): void;
-  resolveTeleports(chipPos: number, chipDir: number, chipMoving: number): number;
+  resolveTeleports(chipPos: number, chipDir: number, chipMoving: number, animation: LynxTeleportAnimation | null): number;
   clearDeferredBlockPushes(): void;
 }
 
@@ -95,7 +96,7 @@ export function resolveLynxPostChipMovement(
   endGameAnimationFrame: number | null,
 ): LynxPostMoveResolution {
   let chipArrivedThisTick = false;
-  if (chipMoving > 0) {
+  if (chipMoving > 0 && endGameResult !== "failed") {
     const floor = topTileIdOr(context.state.map.cells, chipPos, MS_TILE.Empty);
     const speed = context.chipMovementSpeed(floor, chipMoveKind);
 
@@ -129,7 +130,10 @@ export function resolveLynxPostChipMovement(
     context.springTrap(chipPos);
   }
 
-  chipPos = context.resolveTeleports(chipPos, chipDir, chipMoving);
+  const animation = endGameResult === "failed" && endGameAnimationTileId !== null
+    ? { id: endGameAnimationTileId, hidden: endGameAnimationFrame === null }
+    : null;
+  chipPos = context.resolveTeleports(chipPos, chipDir, chipMoving, animation);
   context.clearDeferredBlockPushes();
   context.state.map.hash = mapHash(context.state.map.cells);
 
