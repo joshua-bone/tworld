@@ -5512,6 +5512,9 @@ function runFloorMovement(context: MsTickContext, cells: EngineMapCell[]): numbe
       )
     ) {
       soundEffects |= moveChipOnce(cells, internal, context.inventory, internal.floorMovementDir).soundEffects;
+      // Native MS restarts any remaining floor movement after the retry.
+      // Landing on random force consumes another direction, as on an ice retry.
+      refreshFloorMovement(cells, internal, context.inventory);
       internal.chipHasMoved = false;
       return soundEffects;
     }
