@@ -3593,7 +3593,9 @@ function syncCreatureFloorMovement(
   }
   let movement: MsTrackedCreature["floorMovement"] = "none";
   let movementDir: number = MS_DIRECTION.none;
-  if (floor === MS_TILE.Teleport && (standingTile.state & MS_FLOOR_STATE.Broken) === 0) {
+  // Legacy endmovement skips relocation on a broken teleporter but still
+  // starts the forward slip when a creature walks onto it.
+  if (floor === MS_TILE.Teleport) {
     movement = "teleport";
     movementDir = creature.dir;
   } else if (isIceFloor(floor) && !msActorTreatsForcedFloorAsNormal(creature, floor, internal, inventory)) {
