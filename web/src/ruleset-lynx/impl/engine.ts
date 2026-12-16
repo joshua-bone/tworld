@@ -4680,7 +4680,8 @@ function runLynxCreatureIntentPhase(runtime: LynxAdvanceTickRuntime): void {
   planLynxSmartTeethRoutes(runtime);
   for (let index = runtime.actors.length - 1; index >= 0; index -= 1) {
     const actor = runtime.actors[index]!;
-    if (actor.hidden || actor.moving > 0 || actor.dormant) {
+    // A block waking on a random force floor consumes its direction before Chip.
+    if (actor.hidden || actor.moving > 0 || skipsDormantLynxActorAdvance(runtime.state, actor, runtime.nextTick)) {
       continue;
     }
     chooseLynxCreatureMoveForTick(
