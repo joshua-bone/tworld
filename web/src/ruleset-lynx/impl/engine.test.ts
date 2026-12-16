@@ -894,6 +894,21 @@ describe("advanceLynxInteractiveSession", () => {
     expect(afterDeath.state.status).toBe("failed");
   });
 
+  it("starts the native timeout on the limit tick before Chip can finish entering an exit", () => {
+    const session = createLynxInteractiveSession(createRequest(), {
+      ...createLevel([createCell(33, msCreatureTile(MS_TILE.Chip, 8)), createCell(34, MS_TILE.Exit)]),
+      timeLimitTicks: 3,
+    });
+    const last = advanceLynxTicks(session, 3, 8);
+    expect(last.state.timer.currentTime).toBe(2);
+    expect(last.endGameResult).toBeNull();
+    const timedOut = advanceLynxInteractiveSession(last, 8);
+    expect(timedOut.endGameResult).toBe("failed");
+    const final = advanceLynxTicks(timedOut, 12);
+    expect(final.state.status).toBe("failed");
+    expect(final.state.timer.currentTime + final.state.timer.timeOffset).toBe(3);
+  });
+
   it("times out with the native failed endgame instead of continuing play", () => {
     const chipPos = 33;
     const session = createLynxInteractiveSession(
