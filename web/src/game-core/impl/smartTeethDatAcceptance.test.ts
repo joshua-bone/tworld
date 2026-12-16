@@ -9,14 +9,14 @@ import {
   type ReplayRecordedMove,
 } from "@game-core/api/codec";
 import { MS_TILE } from "@ruleset-ms/api/tiles";
-import { msRegisteredLevelLoadRegistration } from "@ruleset-ms/impl/builtinLevelRegistration";
+import { msExtendedLevelLoadRegistration } from "@ruleset-ms/impl/builtinLevelRegistration";
 import {
   createMsInteractiveSession,
   advanceMsInteractiveSession,
   createMsReplaySession,
 } from "@ruleset-ms/impl/engine";
 import { projectMsInteractiveFrame } from "@ruleset-ms/impl/interactiveProjection";
-import { lynxRegisteredLevelLoadRegistration } from "@ruleset-lynx/impl/builtinLevelRegistration";
+import { lynxExtendedLevelLoadRegistration } from "@ruleset-lynx/impl/builtinLevelRegistration";
 import {
   createLynxInteractiveSession,
   advanceLynxInteractiveSession,
@@ -54,7 +54,7 @@ function driver(ruleset: "MS" | "Lynx", source: Source, levelNumber = 1) {
     ruleset,
   };
   if (ruleset === "MS") {
-    const level = msRegisteredLevelLoadRegistration.prepareLoadedLevel(source);
+    const level = msExtendedLevelLoadRegistration.prepareLoadedLevel(source);
     let session = createMsInteractiveSession({ ...request, ruleset }, level);
     return {
       actors: () => session.state.internal.creatures,
@@ -77,7 +77,7 @@ function driver(ruleset: "MS" | "Lynx", source: Source, levelNumber = 1) {
       },
     };
   }
-  const level = lynxRegisteredLevelLoadRegistration.prepareLoadedLevel(source);
+  const level = lynxExtendedLevelLoadRegistration.prepareLoadedLevel(source);
   let session = createLynxInteractiveSession({ ...request, ruleset }, level);
   return {
     actors: () => session.actors,
@@ -174,7 +174,7 @@ describe("DATTools Smart Teeth exported DAT acceptance", () => {
       );
       const source = extractGroupedDatLevels(bytes).levels[0]!;
       const decoded =
-        msRegisteredLevelLoadRegistration.decodeLoadedLevel(source);
+        msExtendedLevelLoadRegistration.decodeLoadedLevel(source);
       expect(decoded.badTiles).toBe(false);
       expect(decoded.creaturePositions).toEqual([100, 227, 232]);
       expect([100, 227, 232].map((pos) => decoded.cells[pos]!.top.id)).toEqual([

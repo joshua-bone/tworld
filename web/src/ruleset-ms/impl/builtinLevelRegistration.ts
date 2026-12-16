@@ -166,5 +166,16 @@ export const msRegisteredLevelDecodeEntries = MS_BUILTIN_LEVEL_DECODE_ENTRIES.ma
 
 export const msRegisteredLevelDecodeRegistration: MsLevelDecodeRegistration =
   createMsLevelDecodeRegistration(msRegisteredLevelDecodeEntries);
+// Standard single-layer DAT stops at 0x6f in legacy_c/encoding.c.
+// Returning undefined records a bad tile and decodes it as a wall on either plane.
+// Multilayer files and explicit custom tooling use the expanded registry.
+export const classicDatDecodeRegistration: MsLevelDecodeRegistration = {
+  resolveTileId(fileCode, context) {
+    if (!context.hasHigherLayers && fileCode > 0x6f) return undefined;
+    return msRegisteredLevelDecodeRegistration.resolveTileId(fileCode, context);
+  },
+};
 export const msRegisteredLevelLoadRegistration: MsLevelLoadRegistration =
+  createMsLevelLoadRegistration(classicDatDecodeRegistration);
+export const msExtendedLevelLoadRegistration: MsLevelLoadRegistration =
   createMsLevelLoadRegistration(msRegisteredLevelDecodeRegistration);
