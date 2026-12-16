@@ -5722,13 +5722,16 @@ describe("MS engine regressions", () => {
     expect(next.state.internal.randomState.value).toBe(1985890719n);
   });
 
-  it("restarts chip floor movement after an ice retry so slide-random consumes a second RNG advance", () => {
+  it.each([
+    ["ice", MS_TILE.Ice],
+    ["teleport", MS_TILE.Teleport],
+  ] as const)("restarts Chip's %s retry on random force with a second direction draw", (movement, floor) => {
     const cells = createEmptyCells();
     const chipPos = pos(24, 30);
     const retryPos = pos(24, 29);
     const blockedPos = pos(24, 31);
     cells[chipPos]!.top.id = msCreatureTile(MS_TILE.Chip, MS_DIRECTION.south);
-    cells[chipPos]!.bottom.id = MS_TILE.Ice;
+    cells[chipPos]!.bottom.id = floor;
     cells[retryPos]!.top.id = MS_TILE.Slide_Random;
     cells[blockedPos]!.top.id = MS_TILE.Wall;
 
@@ -5740,7 +5743,7 @@ describe("MS engine regressions", () => {
       }),
     );
 
-    session.state.internal.floorMovement = "ice";
+    session.state.internal.floorMovement = movement;
     session.state.internal.floorMovementDir = MS_DIRECTION.south;
     session.state.internal.chipDir = MS_DIRECTION.south;
     session.state.engine.timer.tick = 241;
