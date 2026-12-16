@@ -1439,6 +1439,30 @@ describe("MS engine regressions", () => {
     expect(trace.steps[4]?.lastMove).toBe("none");
   });
 
+  it("processes the last pending move before applying the saved-time deadline", () => {
+    const cells = createEmptyCells();
+    cells[33]!.top.id = msCreatureTile(MS_TILE.Chip, MS_DIRECTION.east);
+    cells[34]!.top.id = MS_TILE.Exit;
+    const level = createLevel({ cells, timeLimitTicks: 0 });
+    const replay = {
+      flags: 0,
+      randomSlideDirection: MS_DIRECTION.north,
+      stepping: 0,
+      randomSeed: 1,
+      bestTimeTicks: 0,
+      moves: [{ when: 80, dir: MS_DIRECTION.east }],
+    };
+    const request = createRequest();
+    let session = createMsReplaySession(request, level, replay);
+    for (let tick = 0; tick <= 80; tick++) session = advanceMsInteractiveSession(session, 0);
+    expect(session.state.engine.status).toBe("completed");
+    expect(session.state.engine.replay.cursor).toBe(1);
+    for (const run of [runMsReplayTrace, runMsReplayTraceDebug]) {
+      const trace = run(request, level, replay, 85);
+      expect(trace.result).toMatchObject({ status: "completed", finalTick: 80 });
+    }
+  });
+
   it("fails a replay immediately after its recorded best time expires with no remaining moves", () => {
     const cells = createEmptyCells();
     const chipPos = pos(10, 10);
