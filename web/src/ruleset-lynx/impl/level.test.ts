@@ -82,7 +82,7 @@ describe("lynx level preparation", () => {
     const prepared = prepareLynxLevel(createDecodedLevelWithSpecialTiles());
 
     expect(prepared.timeLimitTicks).toBe(20 * MS_TICKS_PER_SECOND);
-    expect(prepared.statusFlags).toBe(MS_STATUS_FLAG.BadTiles);
+    expect(prepared.statusFlags).toBe(MS_STATUS_FLAG.BadTiles | MS_STATUS_FLAG.Invalid);
     expect(prepared.cells[0]?.top.id).toBe(MS_TILE.Wall);
     expect(prepared.cells[0]?.bottom.id).toBe(MS_TILE.Wall);
     expect(prepared.cells[1]?.top.id).toBe(MS_TILE.Exited_Chip);

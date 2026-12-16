@@ -4172,6 +4172,9 @@ function createLynxInteractiveToken(
       })
     | null = null,
 ): LynxInteractiveSessionState {
+  if ((level.statusFlags & MS_STATUS_FLAG.Invalid) !== 0) {
+    throw new Error("Lynx cannot play this level. It requires one player and only actors can cover terrain.");
+  }
   const startup = analyzeLynxStartupLevel(level);
   const state = initializeLynxEngineStateFromStartup(request, level, replay, startup);
   const runtime = lynxRuntimeState(state);
@@ -4500,7 +4503,7 @@ function runLynxInitialHousekeepingPhase(runtime: LynxAdvanceTickRuntime): void 
   if (
     runtime.endGameTicksElapsed === null &&
     runtime.state.timer.timeLimit > 0 &&
-    runtime.state.timer.currentTime >= runtime.state.timer.timeLimit
+    runtime.nextTick >= runtime.state.timer.timeLimit
   ) {
     const timedOut = failLynxChip(
       runtime.state,
