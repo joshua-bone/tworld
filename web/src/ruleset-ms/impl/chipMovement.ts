@@ -17,6 +17,7 @@ export interface MsChipMovementInternal {
   chipReleased: boolean;
   floorMovement: "none" | "ice" | "slide" | "teleport" | "air" | "elevator";
   floorMovementDir: number;
+  lastSlipDir?: number;
   completed: boolean;
 }
 
@@ -76,16 +77,21 @@ function placeChipOnDestination(
   recordMovement: boolean = true,
 ): number {
   const landingCell = cells[nextPos]!;
+  // A teleport probe can push a block back onto the eventual landing cell.
+  // Legacy MS resumes the previous slip direction, including no direction.
+  const landingDir = floor === MS_TILE.Teleport && landingCell.top.id === MS_TILE.Block_Static
+    ? context.internal.lastSlipDir ?? MS_DIRECTION.none
+    : dir;
   if (!context.preservesUnderlyingFloor(landingCell)) {
     context.pushTile(cells, nextPos, { id: MS_TILE.Empty, state: 0 });
   }
   cells[nextPos]!.top = {
-    id: chipTileId(context.internal, dir),
+    id: chipTileId(context.internal, landingDir),
     state: 0,
   };
 
   context.internal.chipPos = nextPos;
-  context.internal.chipDir = dir;
+  context.internal.chipDir = landingDir;
   context.internal.chipZ = targetZ;
   context.recordArrival?.(nextPos, targetZ);
   if (context.internal.goalPos === context.internal.chipPos) {

@@ -81,7 +81,6 @@ import {
 } from "@game-core/impl/statefulActorRuntime";
 import { projectLynxDebugPhaseSnapshot } from "@ruleset-lynx/impl/debugProjection";
 import {
-  previewInputCodeForLynxChipMoveSelection,
   resolveLynxChipInputDirection,
   selectLynxChipMoveForTick,
   shouldSuppressLynxChipMoveSelectionForHeldTrapArrival,
@@ -1596,11 +1595,21 @@ function failLynxChip(
       phase: "terminal-latch",
     });
   }
+  if (reason === "collided" && chipMoving === 8 && !preserveCollidedActor) {
+    // Lynx rewinds the actor starting the step. A creature already on the
+    // contested tile stays there, even if it is partway through its move.
+    if (collidedActor?.pos === chipPos) {
+      collidedActor.moving = 0;
+    }
+    chipPos = nextPosition(chipPos, backDirection(chipDir), MS_GRID_WIDTH);
+  }
   if (collidedActor && !collidedActor.hidden && !preserveCollidedActor) {
     removeTopTileFlags(state.map.cells, collidedActor.pos, LYNX_CELL_FLAG.Claimed);
     removeLynxActor(state, actors, collidedActor, LYNX_ANIMATION_TILE.Entity_Explosion);
   }
 
+  // Chip's animation is rendered separately from the creature animations.
+  addTopTileFlags(state.map.cells, chipPos, LYNX_CELL_FLAG.Animated);
   let animationTileId: number = LYNX_ANIMATION_TILE.Entity_Explosion;
   switch (reason) {
     case "drowned":
@@ -1642,9 +1651,11 @@ function finalizeLynxEndGame(
     return { endGameTicksElapsed, endGameResult };
   }
 
-  state.timer.timeOffset = endGameTicksElapsed <= 1 ? 0 : -(endGameTicksElapsed - 1);
+  // Death starts the countdown immediately. An exit starts it on the next tick.
+  const countdownTicks = endGameTicksElapsed + (endGameResult === "failed" ? 1 : 0);
+  state.timer.timeOffset = Math.min(0, 1 - countdownTicks);
   endGameTicksElapsed += 1;
-  if (endGameTicksElapsed > 13) {
+  if (countdownTicks >= 13) {
     state.status = endGameResult;
   }
 
@@ -2411,26 +2422,6 @@ function previewLynxChipPushRequest(
   return false;
 }
 
-function shouldPreviewLynxForcedSlidePush(
-  state: EngineState,
-  actors: LynxRuntimeActor[],
-  chipPos: number,
-  inputCode: number,
-): boolean {
-  if (!isDirectionalInput(inputCode) || isDiagonalInput(inputCode) || !canAdvanceLynxPosition(chipPos, inputCode, MS_GRID_WIDTH, MS_GRID_HEIGHT)) {
-    return false;
-  }
-
-  const targetStep = advanceToCell(state.map.cells, chipPos, inputCode, MS_GRID_WIDTH, MS_GRID_HEIGHT);
-  if (!targetStep) {
-    return false;
-  }
-  const { pos: targetPos } = targetStep;
-
-  const block = findLynxBlockActor(actors, targetPos, activeLynxLayerZ(state));
-  return !!block && !block.hidden && block.dormant;
-}
-
 function resolveLynxButtonEffects(
   state: EngineState,
   level: LynxLevel,
@@ -2868,7 +2859,11 @@ function chipCanOccupyLynxTeleport(
   pos: number,
 ): boolean {
   const landing = queryLynxOccupancyOnLayer(state, actors, pos);
-  return !landing.claimed && landing.kind === OCCUPANCY_TARGET_KIND.empty;
+  // A creature's unsuccessful teleport probe can clear another creature's
+  // claim while it is still moving. Lynx uses the claim for landing.
+  return !landing.claimed && (
+    landing.kind === OCCUPANCY_TARGET_KIND.empty || landing.kind === OCCUPANCY_TARGET_KIND.runtimeActor
+  );
 }
 
 function claimedLynxChipTeleportExitIsValid(
@@ -3486,11 +3481,20 @@ function findVisibleLynxActorBySerial(actors: LynxRuntimeActor[], actorSerial: n
   return actors.find((actor) => actor.serial === actorSerial && !actor.hidden) ?? null;
 }
 
-function detectLynxChipCollision(actors: LynxRuntimeActor[], chipPos: number, chipZ: number): {
+function detectLynxChipCollision(
+  actors: LynxRuntimeActor[],
+  chipPos: number,
+  chipZ: number,
+  teleportOccupants?: readonly LynxRuntimeActor[],
+): {
   result: CollisionResult;
   actor: LynxRuntimeActor | null;
 } {
-  const actor = findLynxVisibleActorAt(actors, chipPos, chipZ);
+  const actor = findVisibleActorAtPosition(
+    actors,
+    chipPos,
+    (entry) => (entry.z ?? 1) === chipZ && !teleportOccupants?.includes(entry),
+  );
   if (!actor) {
     return {
       result: noCollision(),
@@ -3557,6 +3561,7 @@ function resolveLynxChipCollision(
   endGameResult: LynxEndGameResult | null,
   endGameAnimationTileId: number | null,
   endGameAnimationFrame: number | null,
+  teleportOccupants?: readonly LynxRuntimeActor[],
 ): {
   chipPos: number;
   endGameTicksElapsed: number | null;
@@ -3582,7 +3587,7 @@ function resolveLynxChipCollision(
   );
   let collision = pendingFallingActor
     ? { result: collided(), actor: pendingFallingActor }
-    : detectLynxChipCollision(actors, chipPos, activeLynxLayerZ(state));
+    : detectLynxChipCollision(actors, chipPos, activeLynxLayerZ(state), teleportOccupants);
   if (
     !collisionOccurred(collision.result) &&
     pendingChipTargetCollisionActorSerial !== null &&
@@ -3844,7 +3849,7 @@ function synchronizeLynxBlockPushChainMotion(
 }
 
 function skipsDormantLynxActorAdvance(state: EngineState, actor: LynxRuntimeActor, currentTime: number): boolean {
-  if (!actor.dormant || actor.moving > 0 || actor.intentDir !== 0 || actor.teleported) {
+  if (!actor.dormant || actor.moving > 0 || actor.intentDir !== 0 || actor.forcedDir !== 0 || actor.teleported) {
     return false;
   }
 
@@ -4485,6 +4490,9 @@ function runLynxInitialHousekeepingPhase(runtime: LynxAdvanceTickRuntime): void 
   recordLynxTickPhase(runtime, TURN_DEBUG_PHASE.postInputLatch, runtime.currentInputCode);
   runtime.state.soundEffects &= ~LYNX_ONE_SHOT_MASK;
   runLynxInitialHousekeeping(runtime.state, runtime.actors);
+  if (runtime.endGameAnimationFrame === 0) {
+    removeTopTileFlags(lynxCellsForZ(runtime.state.map, runtime.chipZ), runtime.chipPos, LYNX_CELL_FLAG.Animated);
+  }
   runtime.endGameAnimationFrame = advanceLynxEndGameAnimationFrame(
     runtime.endGameResult,
     runtime.endGameAnimationFrame,
@@ -4733,17 +4741,14 @@ function runLynxCreatureIntentPhase(runtime: LynxAdvanceTickRuntime): void {
   runtime.pendingChipTargetCollisionActorSerial = null;
 
   if (runtime.latchedChipMoveSelection) {
-    const previewInputCode = previewInputCodeForLynxChipMoveSelection(
-      runtime.latchedChipMoveSelection,
-      isLynxSlide,
-      (inputCode) => shouldPreviewLynxForcedSlidePush(runtime.state, runtime.actors, runtime.chipPos, inputCode),
-    );
+    // Lynx queues voluntary pushes during intent. A forced push must wait
+    // for Chip's movement turn so other actors can claim the target first.
     runtime.chipPushing ||= previewLynxChipPushRequest(
       runtime.state,
       runtime.level,
       runtime.actors,
       runtime.chipPos,
-      previewInputCode,
+      runtime.latchedChipMoveSelection.requestedInputCode,
     );
   }
 
@@ -4776,6 +4781,11 @@ function runLynxCreatureIntentPhase(runtime: LynxAdvanceTickRuntime): void {
 }
 
 function runLynxCreatureMovementPhase(runtime: LynxAdvanceTickRuntime): void {
+  // Sharing a teleport after the previous turn is not a new collision.
+  // A different actor starting a move into Chip still collides.
+  const teleportOccupants = runtime.state.map.cells[runtime.chipPos]?.top.id === MS_TILE.Teleport
+    ? runtime.actors.filter((actor) => !actor.hidden && actor.pos === runtime.chipPos && (actor.z ?? 1) === runtime.chipZ)
+    : undefined;
   const advancedBlockPushChainActorSerials = new Set<number>();
   for (let index = runtime.actors.length - 1; index >= 0; index -= 1) {
     const actor = runtime.actors[index]!;
@@ -4860,6 +4870,7 @@ function runLynxCreatureMovementPhase(runtime: LynxAdvanceTickRuntime): void {
     runtime.endGameResult,
     runtime.endGameAnimationTileId,
     runtime.endGameAnimationFrame,
+    teleportOccupants,
   );
   runtime.chipPos = collision.chipPos;
   runtime.chipMoving = collision.endGameTicksElapsed !== null ? 0 : runtime.chipMoving;
@@ -5453,17 +5464,20 @@ function runLynxReplayTraceDebugInternal(
   }
 
   const steps: GameDebugTrace["steps"] = [];
+  let stepCount = 0;
 
   for (let tick = 0; tick < maxTicks; tick += 1) {
     const scheduled = scheduledInputForTick(commands, tick);
     const phases: GameDebugPhaseSnapshot[] = [];
+    const capture = includeStep(tick);
+    stepCount += 1;
     token = advanceLynxInteractiveTick(
       token,
       scheduled ? scheduled.inputCode : null,
-      createArrayTurnDebugPhaseRecorder(phases),
+      capture ? createArrayTurnDebugPhaseRecorder(phases) : null,
     );
 
-    if (includeStep(tick)) {
+    if (capture) {
       steps.push({
         ...engineStateToSnapshot(
           token.state,
@@ -5486,6 +5500,7 @@ function runLynxReplayTraceDebugInternal(
     initialDebugState,
     steps,
     result: {
+      stepCount,
       status: token.state.status,
       finalTick: token.state.timer.tick,
     },

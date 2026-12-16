@@ -46,6 +46,7 @@ describe("game domain skeleton", () => {
     const decoded = replaySolutionCodec.decode(encoded);
 
     expect(Array.from(encoded, (value) => value.toString(16).padStart(2, "0")).join("")).toBe(fixture.encoded.hex);
-    expect(decoded).toEqual(fixture.memoryRoundTrip);
+    // Legacy recordings carry no extended input modifiers.
+    expect(decoded).toEqual({ ...fixture.memoryRoundTrip, modifierMasks: [] });
   });
 });

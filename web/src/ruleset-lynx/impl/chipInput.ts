@@ -135,23 +135,3 @@ export function suppressLynxChipMoveSelectionForHeldTrapArrival(
     startElevatorMove: false,
   };
 }
-
-export function previewInputCodeForLynxChipMoveSelection(
-  selection: LynxChipMoveSelection,
-  isSlideFloor: (floorId: number) => boolean,
-  shouldPreviewForcedSlidePush: (inputCode: number) => boolean,
-): number {
-  if (selection.requestedInputCode !== 0) {
-    return selection.requestedInputCode;
-  }
-
-  if (
-    selection.forcedInputCode !== 0 &&
-    isSlideFloor(selection.floorBeforeMove) &&
-    shouldPreviewForcedSlidePush(selection.startInputCode)
-  ) {
-    return selection.startInputCode;
-  }
-
-  return 0;
-}

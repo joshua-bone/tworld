@@ -21,11 +21,12 @@ describe("3DINTRO curated set", () => {
     const catalog = await loadNodeSeriesCatalogEntries(["3DINTRO-MS.dac", "3DINTRO-Lynx.dac"]);
 
     expect(catalog.map((entry) => entry.filebase)).toEqual(["3DINTRO-MS.dac", "3DINTRO-Lynx.dac"]);
-    expect(catalog.map((entry) => entry.levels.length)).toEqual([3, 3]);
+    expect(catalog.map((entry) => entry.levels.length)).toEqual([4, 4]);
     expect(catalog[0]?.levels.map((level) => level.name)).toEqual([
       "Collecting Chips In 3D",
       "Locked and Unlocked",
       "Hills and Valleys",
+      "One Monster After Another",
     ]);
   });
 

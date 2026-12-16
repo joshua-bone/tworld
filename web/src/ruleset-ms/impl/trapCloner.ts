@@ -194,7 +194,11 @@ export function activateMsCloner(args: {
     return;
   }
 
-  if (!isMsClonerSpecialFloor(sourceCell.bottom.id) || (sourceCell.bottom.state & MS_FLOOR_STATE.Cloning) !== 0) {
+  // Legacy links can awaken a standard monster directly. Only actual
+  // clone machines retain the source and latch the cloning flag.
+  const onMachine = isMsClonerSpecialFloor(sourceCell.bottom.id);
+  const standardMonster = sourceId >= MS_TILE.Tank && sourceId <= MS_TILE.Paramecium;
+  if ((!onMachine && !standardMonster) || (sourceCell.bottom.state & MS_FLOOR_STATE.Cloning) !== 0) {
     return;
   }
 
@@ -202,6 +206,6 @@ export function activateMsCloner(args: {
     return;
   }
 
-  addBottomTileFlags(cells, sourcePos, MS_FLOOR_STATE.Cloning);
+  if (onMachine) addBottomTileFlags(cells, sourcePos, MS_FLOOR_STATE.Cloning);
   spawnCreatureClone(sourcePos, sourceId, sourceDir, buttonZ, clonerClone.cloneFamilyRuntime);
 }

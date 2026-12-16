@@ -30846,6 +30846,7 @@
           "floorMovement": "none",
           "floorMovementDir": 0,
           "hidden": false,
+          "id": 68,
           "pos": 68,
           "released": false,
           "slideDelayPending": false,
@@ -30863,6 +30864,10 @@
       "chipWait": 0,
       "chipZ": 1,
       "cloners": [],
+      "cloneSourceSerialByPosition": {
+        "$type": "map",
+        "entries": []
+      },
       "completed": false,
       "controllerDir": 0,
       "creatureIndexBySerial": {
@@ -46264,6 +46269,12 @@
           "z": 1
         }
       ],
+      "statefulActors": {
+        "byActorSerial": {
+          "$type": "map",
+          "entries": []
+        }
+      },
       "traps": []
     }
   }

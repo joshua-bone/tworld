@@ -25,7 +25,9 @@ import {
 } from "@ruleset-lynx/impl/actorLifecycleQueries";
 
 function isLynxChipActor(actorId: number): boolean {
-  return actorId === MS_TILE.Chip || actorId === MS_TILE.Swimming_Chip || actorId === MS_TILE.Pushing_Chip;
+  // A Swimming_Chip tile in DAT is a separate creature in Lynx. It claims
+  // its cell like other actors and cannot trigger player-only collisions.
+  return actorId === MS_TILE.Chip || actorId === MS_TILE.Pushing_Chip;
 }
 
 export interface LynxInteractionTargetActorRef {

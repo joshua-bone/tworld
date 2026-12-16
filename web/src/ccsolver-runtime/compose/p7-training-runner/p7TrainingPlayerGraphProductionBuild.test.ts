@@ -5,7 +5,7 @@ import { fileURLToPath } from "node:url";
 import { WebCryptoSha256 } from "@tworld/ccsolver/adapters/web-crypto";
 import { afterEach, describe, expect, it } from "vitest";
 import { build } from "vite";
-import { P7_SHARED_PLAYER_SOURCE_ENTRY } from "../p7b-training-review/p7SharedPlayerGraphAttestation";
+import { P7_SHARED_PLAYER_DIST_ENTRY, P7_SHARED_PLAYER_SOURCE_ENTRY } from "../p7b-training-review/p7SharedPlayerGraphAttestation";
 import {
   P7_TRAINING_SHARED_PLAYER_SOURCE_CLOSURE_REVISION,
   P7_TRAINING_SHARED_PLAYER_TOOLCHAIN_REVISION,
@@ -35,7 +35,21 @@ describe("P7 shared player graph production-build acceptance", () => {
 
     await build({
       base: "/tworld/",
-      build: { emptyOutDir: true, outDir: distRoot },
+      // The training player is deliberately excluded from the public Pages build.
+      build: {
+        emptyOutDir: true,
+        outDir: distRoot,
+        rollupOptions: {
+          input: {
+            app: resolve(webRoot, "index.html"),
+            "p7b-replay-player": resolve(repositoryRoot, P7_SHARED_PLAYER_SOURCE_ENTRY),
+          },
+          output: {
+            entryFileNames: (chunk) =>
+              chunk.name === "p7b-replay-player" ? P7_SHARED_PLAYER_DIST_ENTRY : "assets/[name]-[hash].js",
+          },
+        },
+      },
       configFile: resolve(webRoot, "vite.config.ts"),
       logLevel: "silent",
       root: webRoot,

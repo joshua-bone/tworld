@@ -224,7 +224,10 @@ export function chooseLynxCreatureMoveForTick(
 
       const randomDir = context.chooseWalkerRandomDirection(actor.dir);
       if (randomDir !== 0) {
+        // Native Lynx probes the last choice even when it will be attempted
+        // either way. This can free an animation slot before cloners run.
         actor.intentDir = randomDir;
+        context.canStart(actor, randomDir);
       }
       return;
     }

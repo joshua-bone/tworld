@@ -4,6 +4,8 @@ import type { GameCommand, GameRequest, GameSnapshot, GameTrace } from "@game-co
 interface TraceResultSeed {
   status?: string;
   finalTick?: number;
+  // Windowed debug traces retain a subset of the ticks that were simulated.
+  stepCount?: number;
 }
 
 interface GameTraceConfig {
@@ -37,7 +39,7 @@ function buildTraceResult(
   return {
     status: result?.status ?? lastStep?.status ?? initialState.status,
     finalTick: result?.finalTick ?? lastStep?.currentTime ?? initialState.currentTime,
-    stepCount: steps.length,
+    stepCount: result?.stepCount ?? steps.length,
   };
 }
 
