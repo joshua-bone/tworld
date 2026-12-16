@@ -1792,6 +1792,28 @@ describe("runLynxInputTrace", () => {
     expect(trace.steps[3]?.soundEffects).toBe(1 << 9);
   });
 
+  it.each([
+    ["far", MS_TILE.Wall_East, 40],
+    ["near", MS_TILE.Wall_West, 34],
+  ] as const)("checks Chip's entry past the %s edge of a monster-occupied teleport exit", (_, floor, expected) => {
+    const level = createLevel([
+      createCell(33, msCreatureTile(MS_TILE.Chip, 8), MS_TILE.Empty),
+      createCell(34, MS_TILE.Teleport, MS_TILE.Empty),
+      createCell(40, MS_TILE.Teleport, MS_TILE.Empty),
+      createCell(41, msCreatureTile(MS_TILE.Tank, 1), floor),
+      createCell(9, MS_TILE.Wall, MS_TILE.Empty),
+    ]);
+
+    const trace = runLynxInputTrace(
+      { seriesFile: "intro-lynx.dac", levelNumber: 6, ruleset: "Lynx" },
+      level,
+      [{ tick: 0, inputCode: 8, inputName: "east" }],
+      4,
+    );
+
+    expect(trace.steps[3]!.chip!.position.pos).toBe(expected);
+  });
+
   it("treats a trapped monster exit as a valid Chip teleport destination and collides on the forced exit step", () => {
     const session = createLynxInteractiveSession(
       createRequest(),
