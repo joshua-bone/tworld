@@ -97,13 +97,15 @@ export function collectLynxActorTile(
     };
   }
 
-  return {
-    ...collectActorInventoryItem(
-      projectLynxActorInventoryOwner(actorId, inventory, options),
-      lynxActorItemCollectionKind(actorId),
-      slot,
-      index,
-    ),
-    collectedChip: false,
-  };
+  const item = collectActorInventoryItem(
+    projectLynxActorInventoryOwner(actorId, inventory, options),
+    lynxActorItemCollectionKind(actorId),
+    slot,
+    index,
+  );
+  // Legacy Lynx rolls each of Chip's key counters over on the 256th pickup.
+  if (actorId === MS_TILE.Chip && item.collected && slot === "keys" && inventory.keys[index] === 256) {
+    inventory.keys[index] = 0;
+  }
+  return { ...item, collectedChip: false };
 }

@@ -11,7 +11,7 @@ import {
   actorInventoryHasBoot,
   actorInventoryUseKey,
 } from "@game-core/impl/actorLocalInventory";
-import { MS_FLOOR_STATE, MS_SOUND, MS_TILE } from "@ruleset-ms/api/tiles";
+import { isMsBoots, isMsCreature, isMsKey, MS_FLOOR_STATE, MS_SOUND, MS_TILE } from "@ruleset-ms/api/tiles";
 import { lookupMsTerrainPickupFamilyRegistration } from "@ruleset-ms/impl/elementRegistration";
 import { collectMsActorTile, projectMsActorInventoryOwner } from "@ruleset-ms/impl/actorCollections";
 import { clearMsToolInventory, queueMsToolInventoryReplacement } from "@ruleset-ms/impl/portableItems";
@@ -147,6 +147,14 @@ function handleMsChipEnterTileBehavior(
     },
     collectTile: () => collectMsActorTile(MS_TILE.Chip, context.runtime.inventory, context.tileId),
     afterCollect: (collected) => {
+      // Legacy MS credits the pickup even when the buried actor kills Chip.
+      const exposed = context.nextCell.top.id;
+      if (
+        (isMsKey(context.tileId) || isMsBoots(context.tileId)) &&
+        isMsCreature(exposed) && exposed < MS_TILE.Pushing_Chip
+      ) {
+        context.chip.chipStatus = "collided";
+      }
       const collectedPortableItem =
         lookupMsTerrainPickupFamilyRegistration(context.tileId)?.familyId === "portable-items";
       const revealedFloorImpact = msTilePostEntryAction(context.nextCell.top.id);
