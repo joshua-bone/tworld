@@ -329,6 +329,33 @@ describe("initializeLynxEngineState", () => {
 });
 
 describe("advanceLynxInteractiveSession", () => {
+  it("accepts long games and stops before latching input at the legacy 23-bit clock boundary", () => {
+    const level = createLevel([createCell(33, msCreatureTile(MS_TILE.Chip, MS_DIRECTION.east), MS_TILE.Empty)]);
+    level.timeLimitTicks = 0;
+    const session = createLynxInteractiveSession(createRequest(), level);
+    const last = 0x7ffffe;
+    Object.assign(session.state.timer, { tick: last - 1, currentTime: last - 1 });
+    const playable = advanceLynxInteractiveSession(session, 0);
+    expect(playable.state.status).toBe("playing");
+    expect(playable.state.timer.currentTime).toBe(last);
+    const stopped = advanceLynxInteractiveSession(playable, MS_DIRECTION.east);
+    expect(stopped.state.status).toBe("failed");
+    expect(stopped.state.timer.currentTime).toBe(last + 1);
+    expect(stopped.recordedMoves).toHaveLength(0);
+
+    const replay = createLynxReplaySession(createRequest(), level, {
+      flags: 0,
+      randomSlideDirection: MS_DIRECTION.north,
+      stepping: 0,
+      randomSeed: 1,
+      moves: [{ when: last + 1, dir: MS_DIRECTION.east }],
+    });
+    Object.assign(replay.state.timer, { tick: last, currentTime: last, timeOffset: -2 });
+    const expired = advanceLynxInteractiveSession(replay, 0);
+    expect(expired.state.status).toBe("failed");
+    expect(expired.replayPlan?.cursor).toBe(0);
+  });
+
   it("applies unsupported air from initial state by dropping Chip one layer on the first forced-move cadence", () => {
     const lower = Array.from({ length: 32 * 32 }, (_, pos) => createCell(pos, MS_TILE.Empty));
     const upper = createBoardAtZ(2);
