@@ -3,7 +3,7 @@ import { MS_STATUS_FLAG, MS_TILE, MS_DIRECTION, isMsCreature, msCreatureId, msCr
 
 // DAT level decoding is shared; Lynx diverges in runtime behavior, not the raw
 // level container layout.
-export type LynxLevel = MsLevel;
+export type LynxLevel = MsLevel & { lynxProfile?: "classic" | "extended" };
 export type DecodedLynxLevelData = DecodedMsLevelData;
 
 function isLynxSpecialTile(id: number): boolean {
@@ -41,6 +41,7 @@ export function prepareLynxLevel(
 
   return {
     ...level,
+    ...(profile === "extended" ? { lynxProfile: profile } : {}),
     statusFlags: invalidClassicPlacement(level)
       ? level.statusFlags | MS_STATUS_FLAG.Invalid
       : level.statusFlags,

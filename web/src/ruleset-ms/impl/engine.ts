@@ -4495,6 +4495,18 @@ function chooseCreatureDirection(
   currentTime: number,
   stepping: number,
 ): number {
+  // After another copy moves away, a stalled tank can be left without
+  // its own tile. Native MS hides it on the next turn if the floor is
+  // traversable by monsters. A blue-button turn clears the stall first.
+  if (creature.id === MS_TILE.Tank && creature.hasMoved && !creature.turning && (currentTime & 3) === 0) {
+    const cell = cells[creature.pos]!;
+    const topActor = msCreatureId(cell.top.id);
+    const floor = topActor === MS_TILE.Chip || topActor === MS_TILE.Swimming_Chip ? cell.bottom.id : cell.top.id;
+    if (!isMsCreature(floor) && msActorEntryMask(floor, creature.id) !== 0) {
+      creature.hidden = true;
+    }
+  }
+
   const context: MsCreatureControllerContext = {
     currentTime,
     stepping,

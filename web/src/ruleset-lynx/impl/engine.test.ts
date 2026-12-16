@@ -1554,6 +1554,43 @@ describe("runLynxInputTrace", () => {
     expect(trace.steps[4]?.statusFlags & 0x0008).toBe(0x0008);
   });
 
+  it("locks Chip's facing after every teleport exit fails, including the entrance", () => {
+    const level = createLevel([
+      createCell(98, msCreatureTile(MS_TILE.Chip, MS_DIRECTION.north)),
+      createCell(66, MS_TILE.Teleport),
+      createCell(34, MS_TILE.Wall),
+      createCell(75, MS_TILE.Teleport),
+      createCell(43, MS_TILE.Wall),
+    ]);
+    const arrived = advanceLynxTicks(createLynxInteractiveSession(createRequest(), level), 4, MS_DIRECTION.north);
+    expect(lynxChipTeleported(arrived.state)).toBe(false);
+    const stuck = advanceLynxInteractiveSession(arrived, MS_DIRECTION.east);
+    expect(stuck).toMatchObject({ chipPos: 66, chipDir: MS_DIRECTION.north, chipMoving: 0 });
+  });
+
+  it("allows an opening move off a teleport before its first failed exit search", () => {
+    const level = createLevel([
+      createCell(66, msCreatureTile(MS_TILE.Chip, MS_DIRECTION.south), MS_TILE.Teleport),
+      createCell(98, MS_TILE.Wall),
+    ]);
+    const moved = advanceLynxInteractiveSession(createLynxInteractiveSession(createRequest(), level), MS_DIRECTION.east);
+    expect(moved).toMatchObject({ chipPos: 67, chipDir: MS_DIRECTION.east, chipMoving: 6 });
+  });
+
+  it("retries a blocked starting teleport but freezes the forced step when a switch wall opens", () => {
+    const level = createLevel([
+      createCell(66, msCreatureTile(MS_TILE.Chip, MS_DIRECTION.south), MS_TILE.Teleport),
+      createCell(98, MS_TILE.SwitchWall_Closed),
+      createCell(11, msCreatureTile(MS_TILE.Ball, MS_DIRECTION.east)),
+      createCell(12, MS_TILE.Button_Green),
+    ]);
+    const retried = advanceLynxTicks(createLynxInteractiveSession(createRequest(), level), 4);
+    expect(lynxChipTeleported(retried.state)).toBe(true);
+    const forced = advanceLynxInteractiveSession(retried, MS_DIRECTION.east);
+    expect(forced).toMatchObject({ chipPos: 98, chipDir: MS_DIRECTION.south, chipMoving: 8 });
+    expect(advanceLynxTicks(forced, 5)).toMatchObject({ chipPos: 98, chipMoving: 8 });
+  });
+
   it("teleports by searching backwards for the next valid exit teleport and continues out on the next tick", () => {
     const level = createLevel([
       createCell(33, msCreatureTile(MS_TILE.Chip, 8), MS_TILE.Empty),
@@ -3805,6 +3842,19 @@ describe("runLynxInputTrace", () => {
     expect(trace.steps[0]?.lastMove).toBe("cmd-12");
     expect(trace.steps[3]?.view).toEqual({ x: 16, y: 8 });
   });
+
+  it.each([MS_DIRECTION.east, MS_DIRECTION.east | MS_DIRECTION.south])(
+    "turns a stationary block on a closed trap when the push fails for input %i",
+    (input) => {
+      const level = createLevel([
+        createCell(33, msCreatureTile(MS_TILE.Chip, MS_DIRECTION.south)),
+        createCell(34, MS_TILE.Block_Static, MS_TILE.Beartrap),
+      ]);
+      const session = advanceLynxTicks(createLynxInteractiveSession(createRequest(), level), 1, input);
+      expect(session.actors[0]).toMatchObject({ pos: 34, dir: MS_DIRECTION.east, moving: 0 });
+      expect(session.chipPos).toBe(input === MS_DIRECTION.east ? 33 : 65);
+    },
+  );
 
   it("starts a push on the unchosen diagonal leg while Chip keeps moving along the current facing", () => {
     const trace = runLynxInputTraceDebug(

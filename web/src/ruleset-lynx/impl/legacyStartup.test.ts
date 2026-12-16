@@ -13,6 +13,13 @@ function decoded(tiles: number[][]) {
 }
 
 describe("legacy Lynx level startup", () => {
+  it("keeps a failed starting teleport escapable in the extended profile", () => {
+    const { cells } = createLevel([createCell(66, msCreatureTile(T.Chip, D.south), T.Teleport), createCell(98, T.Wall)]);
+    const level = prepareLynxLevel({ ...decoded([]), cells }, "extended");
+    const blocked = advanceLynxTicks(createLynxInteractiveSession(createRequest(), level), 1);
+    expect(advanceLynxTicks(blocked, 1, D.east).chipPos).toBe(67);
+  });
+
   it.each([D.north, D.west, D.south, D.east])("starts classic Chip facing south for source direction %i", (dir) => {
     const { cells } = createLevel([createCell(33, msCreatureTile(T.Chip, dir)), createCell(34, T.Block_Static, T.Ice)]);
     const level = prepareLynxLevel({ ...decoded([]), cells });
