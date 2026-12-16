@@ -6,4 +6,4 @@ export const lynxRegisteredLevelDecodeRegistration: MsLevelDecodeRegistration = 
 export const lynxRegisteredLevelLoadRegistration: LynxLevelLoadRegistration =
   createLynxLevelLoadRegistration(classicDatDecodeRegistration);
 export const lynxExtendedLevelLoadRegistration: LynxLevelLoadRegistration =
-  createLynxLevelLoadRegistration(lynxRegisteredLevelDecodeRegistration);
+  createLynxLevelLoadRegistration(lynxRegisteredLevelDecodeRegistration, "extended");

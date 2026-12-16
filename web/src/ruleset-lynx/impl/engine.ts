@@ -3890,6 +3890,11 @@ function advanceLynxChipTrapRelease(
   endGameAnimationTileId: number | null;
   endGameAnimationFrame: number | null;
 } {
+  // Native Lynx starts a held trap release in Chip's current direction.
+  // Clear the previous slide override on that attempt, even if the exit is blocked.
+  if (chipMoving <= 0 && chipDir !== MS_DIRECTION.none) {
+    updateLynxChipStartMovementState(state, topTileIdOr(state.map.cells, chipPos, MS_TILE.Empty), chipDir);
+  }
   return advanceLynxChipTrapReleaseWithContext(
     createLynxTrapReleaseContext(state, level, actors),
     chipPos,
