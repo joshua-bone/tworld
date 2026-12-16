@@ -81,7 +81,6 @@ import {
 } from "@game-core/impl/statefulActorRuntime";
 import { projectLynxDebugPhaseSnapshot } from "@ruleset-lynx/impl/debugProjection";
 import {
-  previewInputCodeForLynxChipMoveSelection,
   resolveLynxChipInputDirection,
   selectLynxChipMoveForTick,
   shouldSuppressLynxChipMoveSelectionForHeldTrapArrival,
@@ -2423,26 +2422,6 @@ function previewLynxChipPushRequest(
   return false;
 }
 
-function shouldPreviewLynxForcedSlidePush(
-  state: EngineState,
-  actors: LynxRuntimeActor[],
-  chipPos: number,
-  inputCode: number,
-): boolean {
-  if (!isDirectionalInput(inputCode) || isDiagonalInput(inputCode) || !canAdvanceLynxPosition(chipPos, inputCode, MS_GRID_WIDTH, MS_GRID_HEIGHT)) {
-    return false;
-  }
-
-  const targetStep = advanceToCell(state.map.cells, chipPos, inputCode, MS_GRID_WIDTH, MS_GRID_HEIGHT);
-  if (!targetStep) {
-    return false;
-  }
-  const { pos: targetPos } = targetStep;
-
-  const block = findLynxBlockActor(actors, targetPos, activeLynxLayerZ(state));
-  return !!block && !block.hidden && block.dormant;
-}
-
 function resolveLynxButtonEffects(
   state: EngineState,
   level: LynxLevel,
@@ -3856,7 +3835,7 @@ function synchronizeLynxBlockPushChainMotion(
 }
 
 function skipsDormantLynxActorAdvance(state: EngineState, actor: LynxRuntimeActor, currentTime: number): boolean {
-  if (!actor.dormant || actor.moving > 0 || actor.intentDir !== 0 || actor.teleported) {
+  if (!actor.dormant || actor.moving > 0 || actor.intentDir !== 0 || actor.forcedDir !== 0 || actor.teleported) {
     return false;
   }
 
@@ -4748,17 +4727,14 @@ function runLynxCreatureIntentPhase(runtime: LynxAdvanceTickRuntime): void {
   runtime.pendingChipTargetCollisionActorSerial = null;
 
   if (runtime.latchedChipMoveSelection) {
-    const previewInputCode = previewInputCodeForLynxChipMoveSelection(
-      runtime.latchedChipMoveSelection,
-      isLynxSlide,
-      (inputCode) => shouldPreviewLynxForcedSlidePush(runtime.state, runtime.actors, runtime.chipPos, inputCode),
-    );
+    // Lynx queues voluntary pushes during intent. A forced push must wait
+    // for Chip's movement turn so other actors can claim the target first.
     runtime.chipPushing ||= previewLynxChipPushRequest(
       runtime.state,
       runtime.level,
       runtime.actors,
       runtime.chipPos,
-      previewInputCode,
+      runtime.latchedChipMoveSelection.requestedInputCode,
     );
   }
 

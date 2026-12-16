@@ -62,9 +62,17 @@ function findLynxConnectionTarget(
   buttonPos: number,
   z = 1,
 ): number | null {
-  return collectLevelConnections(level, kind).find(
-    (connection) => connection.from === buttonPos && (connection.fromZ ?? 1) === z && (connection.toZ ?? 1) === z,
-  )?.to ?? null;
+  // Native Lynx disables miswired links at startup, before looking up the
+  // first matching button. A creature can cover a device in the source map.
+  const cells = level.layers?.find((layer) => layer.z === z)?.cells ?? level.cells;
+  const isDevice = kind === "traps" ? isLynxTrapSpecialFloor : isLynxClonerSpecialFloor;
+  return collectLevelConnections(level, kind).find((connection) => {
+    if (connection.from !== buttonPos || (connection.fromZ ?? 1) !== z || (connection.toZ ?? 1) !== z) {
+      return false;
+    }
+    const target = cells[connection.to];
+    return target !== undefined && (isDevice(target.top.id) || isDevice(target.bottom.id));
+  })?.to ?? null;
 }
 
 export function findLynxClonerTarget(level: LynxLevel, buttonPos: number, z = 1): number | null {

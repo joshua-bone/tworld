@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest";
 import {
-  previewInputCodeForLynxChipMoveSelection,
   resolveLynxChipInputDirection,
   selectLynxChipMoveForTick,
   shouldSuppressLynxChipMoveSelectionForHeldTrapArrival,
@@ -97,12 +96,6 @@ describe("lynx chipInput", () => {
 
     const suppressed = suppressLynxChipMoveSelectionForHeldTrapArrival(selection);
     expect(suppressed.startInputCode).toBe(0);
-    expect(
-      previewInputCodeForLynxChipMoveSelection(
-        suppressed,
-        (floorId) => floorId === MS_TILE.Slide_South,
-        () => true,
-      ),
-    ).toBe(0);
+    expect(suppressed.requestedInputCode).toBe(0);
   });
 });

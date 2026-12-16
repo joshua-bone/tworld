@@ -1211,6 +1211,25 @@ describe("advanceLynxInteractiveSession", () => {
     expect(runtimeLower[animationPos]!.top.state & LYNX_CELL_FLAG.Animated).toBe(0);
   });
 
+  it("lets an actor claim a dormant block's destination before a forced slide pushes it", () => {
+    const session = createLynxInteractiveSession(
+      createRequest(),
+      createLevel([
+        createCell(3, msCreatureTile(MS_TILE.Ball, MS_DIRECTION.south)),
+        createCell(33, msCreatureTile(MS_TILE.Chip, MS_DIRECTION.east), MS_TILE.Slide_East),
+        createCell(34, MS_TILE.Block_Static),
+      ], [3]),
+    );
+    session.state.timer.currentTime = 0;
+    session.state.timer.tick = 0;
+
+    const advanced = advanceLynxInteractiveSession(session, 0);
+
+    expect(advanced.chipPos).toBe(33);
+    expect(advanced.actors.find((actor) => actor.id === MS_TILE.Block)?.pos).toBe(34);
+    expect(advanced.actors.find((actor) => actor.id === MS_TILE.Ball)?.pos).toBe(35);
+  });
+
   it("does not arm the head-on collision seam for forced slide movement", () => {
     const chipPos = pos(1, 5);
     const targetPos = pos(1, 6);
@@ -1654,6 +1673,26 @@ describe("runLynxInputTrace", () => {
     expect(trace.steps[3]!.chip!.position.pos).toBe(50);
     expect(trace.steps[3]?.soundEffects).toBe(1 << 9);
     expect(trace.steps[5]!.chip!.position.pos).toBe(51);
+  });
+
+  it("carries a dormant block out of a teleport after its direction is latched", () => {
+    const session = createLynxInteractiveSession(
+      createRequest(),
+      createLevel(
+        [
+          createCell(33, msCreatureTile(MS_TILE.Chip, MS_DIRECTION.east)),
+          createCell(70, MS_TILE.Teleport),
+          createCell(80, MS_TILE.Block_Static, MS_TILE.Teleport),
+        ],
+        [],
+      ),
+    );
+
+    const teleported = advanceLynxInteractiveSession(session, 0);
+    expect(teleported.actors[0]?.pos).toBe(70);
+    const exited = advanceLynxInteractiveSession(teleported, 0);
+    expect(exited.actors[0]?.pos).toBe(38);
+    expect(exited.actors[0]?.moving).toBe(6);
   });
 
   it("teleports a stationary creature at post-teleport resolution and forces it out in its last attempted facing", () => {
