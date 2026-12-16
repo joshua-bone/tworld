@@ -1,5 +1,5 @@
 import { prepareMsLevel, type DecodedMsLevelData, type MsLevel } from "@ruleset-ms/api/level";
-import { MS_STATUS_FLAG, MS_TILE, isMsCreature, msCreatureId } from "@ruleset-ms/api/tiles";
+import { MS_STATUS_FLAG, MS_TILE, MS_DIRECTION, isMsCreature, msCreatureId, msCreatureTile } from "@ruleset-ms/api/tiles";
 
 // DAT level decoding is shared; Lynx diverges in runtime behavior, not the raw
 // level container layout.
@@ -24,8 +24,20 @@ function invalidClassicPlacement(level: LynxLevel): boolean {
   return players !== 1;
 }
 
-export function prepareLynxLevel(decoded: DecodedLynxLevelData): LynxLevel {
+export function prepareLynxLevel(
+  decoded: DecodedLynxLevelData,
+  profile: "classic" | "extended" = "classic",
+): LynxLevel {
   const level = prepareMsLevel(decoded);
+  const classic = profile === "classic" && (level.layers?.length ?? 1) === 1;
+  function initialTile(id: number): number {
+    // Legacy lxlogic.c initgame faces Chip south before the first input.
+    // This controls the first diagonal choice and forced movement on ice.
+    if (classic && isMsCreature(id) && msCreatureId(id) === MS_TILE.Chip) {
+      return msCreatureTile(MS_TILE.Chip, MS_DIRECTION.south);
+    }
+    return isLynxSpecialTile(id) ? MS_TILE.Wall : id;
+  }
 
   return {
     ...level,
@@ -36,20 +48,20 @@ export function prepareLynxLevel(decoded: DecodedLynxLevelData): LynxLevel {
       ...cell,
       top: {
         ...cell.top,
-        id: isLynxSpecialTile(cell.top.id) ? MS_TILE.Wall : cell.top.id,
+        id: initialTile(cell.top.id),
       },
       bottom: {
         ...cell.bottom,
         id: isLynxSpecialTile(cell.bottom.id) ? MS_TILE.Wall : cell.bottom.id,
       },
     })),
-    layers: (level.layers ?? []).map((layer) => ({
+    layers: level.layers?.map((layer) => ({
       ...layer,
       cells: layer.cells.map((cell) => ({
         ...cell,
         top: {
           ...cell.top,
-          id: isLynxSpecialTile(cell.top.id) ? MS_TILE.Wall : cell.top.id,
+          id: initialTile(cell.top.id),
         },
         bottom: {
           ...cell.bottom,

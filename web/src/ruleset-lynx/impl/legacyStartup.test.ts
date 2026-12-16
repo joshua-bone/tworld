@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
 import { prepareLynxLevel } from "@ruleset-lynx/api/level";
 import { createLynxInteractiveSession, createLynxReplaySession } from "@ruleset-lynx/impl/engine";
-import { createCell, createRequest } from "@ruleset-lynx/impl/testSupport";
-import { MS_TILE as T, MS_STATUS_FLAG } from "@ruleset-ms/api/tiles";
+import { advanceLynxTicks, createCell, createLevel, createRequest } from "@ruleset-lynx/impl/testSupport";
+import { MS_TILE as T, MS_STATUS_FLAG, MS_DIRECTION as D, msCreatureTile } from "@ruleset-ms/api/tiles";
 
 function decoded(tiles: number[][]) {
   return {
@@ -13,6 +13,20 @@ function decoded(tiles: number[][]) {
 }
 
 describe("legacy Lynx level startup", () => {
+  it.each([D.north, D.west, D.south, D.east])("starts classic Chip facing south for source direction %i", (dir) => {
+    const { cells } = createLevel([createCell(33, msCreatureTile(T.Chip, dir)), createCell(34, T.Block_Static, T.Ice)]);
+    const level = prepareLynxLevel({ ...decoded([]), cells });
+    const extended = prepareLynxLevel({ ...decoded([]), cells }, "extended");
+    expect(createLynxInteractiveSession(createRequest(), extended).chipDir).toBe(dir);
+    const session = createLynxInteractiveSession(createRequest(), level);
+    expect(session.chipDir).toBe(D.south);
+    expect(advanceLynxTicks(session, 1, D.north | D.east).chipPos).toBe(34);
+    const replay = createLynxReplaySession(createRequest(), level, {
+      flags: 0, randomSlideDirection: D.north, stepping: 0, randomSeed: 1, moves: [], modifierMasks: [],
+    });
+    expect(replay.chipDir).toBe(D.south);
+  });
+
   it.each([
     [[T.Empty], [T.Swimming_Chip]],
     [[T.Chip], [T.Chip + 1]],

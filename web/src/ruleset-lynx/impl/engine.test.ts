@@ -2258,6 +2258,32 @@ describe("runLynxInputTrace", () => {
     expect(trappedBallNextTick?.moving).toBe(0);
   });
 
+  it("clears a carried slide override when a held beartrap releases Chip onto another force floor", () => {
+    const session = createLynxInteractiveSession(
+      createRequest(),
+      createLevel(
+        [
+          createCell(33, msCreatureTile(MS_TILE.Chip, MS_DIRECTION.south)),
+          createCell(34, MS_TILE.Block_Static, MS_TILE.Button_Brown),
+          createCell(65, MS_TILE.Slide_South),
+          createCell(97, MS_TILE.Beartrap),
+          createCell(129, MS_TILE.Slide_East),
+          createCell(130, MS_TILE.Exit),
+        ],
+        [],
+        { traps: [{ from: 34, to: 97 }] },
+      ),
+    );
+
+    const trapped = advanceLynxTicks(session, 5, MS_DIRECTION.south);
+    const released = advanceLynxInteractiveSession(trapped, 0);
+    const forced = advanceLynxInteractiveSession(released, MS_DIRECTION.south);
+
+    expect(trapped.chipPos).toBe(97);
+    expect(released.chipPos).toBe(129);
+    expect(forced.chipPos).toBe(130);
+  });
+
   it("updates lastMove from replay input before a held-open beartrap release overrides the movement", () => {
     const buttonPos = 34;
     const trapPos = 65;
