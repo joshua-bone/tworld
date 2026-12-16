@@ -9,6 +9,14 @@ describe("isExpectedOracleStderrLine", () => {
     expect(isExpectedOracleStderrLine("solution file foo was recorded for a different level set")).toBe(true);
   });
 
+  it("accepts only the legacy MS warning for an empty creature list entry", () => {
+    const warning = "[/tmp/mslogic.c:2291] level 47: no creature at location (31 31)";
+    expect(isExpectedOracleStderrLine(warning)).toBe(true);
+    expect(isExpectedOracleStderrLine(warning.replace("mslogic", "lxlogic"))).toBe(false);
+    expect(isExpectedOracleStderrLine(warning.replace("no creature at", "invalid creature"))).toBe(false);
+    expect(isExpectedOracleStderrLine(warning + " fatal")).toBe(false);
+  });
+
   it("rejects unexpected oracle stderr lines", () => {
     expect(isExpectedOracleStderrLine("segmentation fault")).toBe(false);
     expect(isExpectedOracleStderrLine("invalid level pack")).toBe(false);
