@@ -146,7 +146,8 @@ export function serializeSolutionFile(file: ParsedSolutionFile): Uint8Array {
       (payload.length >> 16) & 0xff,
       (payload.length >> 24) & 0xff,
     );
-    data.push(...payload);
+    // Long TWS entries can exceed the JavaScript function argument limit.
+    for (const byte of payload) data.push(byte);
   }
 
   return Uint8Array.from(data);

@@ -1,5 +1,18 @@
-import type { EngineTimer } from "@game-core/api/model";
+import type { EngineState, EngineTimer } from "@game-core/api/model";
 import type { GameSnapshot } from "@game-core/api/types";
+
+// legacy_c/gen.h MAXIMUM_TICK_COUNT and play.c doturn. The raw clock
+// reaches this tick, but no input is latched and the ruleset never runs.
+export const MAXIMUM_TICK_COUNT = 0x7fffff;
+
+export function stopAtClockLimit(state: EngineState, ticksPerSecond: number): EngineState | null {
+  if (state.timer.currentTime + 1 < MAXIMUM_TICK_COUNT) return null;
+  return {
+    ...state,
+    status: "failed",
+    timer: advanceTimer(state.timer, MAXIMUM_TICK_COUNT - state.timer.currentTime, ticksPerSecond),
+  };
+}
 
 export function createInitialEngineTimer(timeLimit: number): EngineTimer {
   return {

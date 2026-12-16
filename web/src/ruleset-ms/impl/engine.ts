@@ -57,7 +57,7 @@ import {
 } from "@game-core/api/movementOutcomes";
 import { ACTOR_INTERACTION_TARGET_KIND } from "@game-core/api/actorInteractions";
 import { hasVerticalSupport } from "@game-core/api/verticalMovement";
-import { advanceTimer, createInitialEngineTimer } from "@game-core/impl/timer";
+import { advanceTimer, createInitialEngineTimer, stopAtClockLimit } from "@game-core/impl/timer";
 import { mapHash } from "@game-core/impl/hash";
 import {
   actorInventoryClearBoots,
@@ -6253,6 +6253,8 @@ function advanceMsTick(
   debugRecorder: TurnDebugPhaseRecorder<GameDebugPhaseSnapshot> | null = null,
   causalEventOptions?: MsCausalEventOptions,
 ): MsAdvanceTickResult {
+  const stopped = stopAtClockLimit(state.engine, MS_TICKS_PER_SECOND);
+  if (stopped) return { state: { ...state, engine: stopped }, recordedReplayMove: null };
   const runtime = createMsAdvanceTickRuntime(state, input, debugRecorder);
   const detachCausalWriter = attachMsNativeCausalWriter(
     runtime.internal,
@@ -6596,6 +6598,9 @@ export function advanceMsInteractiveSession(
   inputCode: number,
   causalEventOptions?: MsCausalEventOptions,
 ): MsInteractiveSessionState {
+  // Check before advancing the replay cursor. Trace callers enter advanceMsTick directly.
+  const stopped = stopAtClockLimit(session.state.engine, MS_TICKS_PER_SECOND);
+  if (stopped) return { ...session, state: { ...session.state, engine: stopped } };
   const tick = session.state.engine.timer.currentTime + 1;
   const scheduledInput = createRuntimeCommand(inputCode, tick);
   const { baseCode: scheduledBaseCode } = decodeRuntimeInputCode(scheduledInput.inputCode);
