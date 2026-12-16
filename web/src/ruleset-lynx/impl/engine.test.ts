@@ -1092,7 +1092,7 @@ describe("advanceLynxInteractiveSession", () => {
     });
   });
 
-  it("keeps Chip's death animation on the in-progress destination tile when a death starts mid-step", () => {
+  it("keeps the native movement offset when a timeout interrupts a step", () => {
     const chipPos = 33;
     const targetPos = 34;
     const session = createLynxInteractiveSession(
@@ -1109,9 +1109,51 @@ describe("advanceLynxInteractiveSession", () => {
     expect(timedOut.endGameResult).toBe("failed");
     expect(timedOut.endGameAnimationTileId).toBe(0x76);
     expect(timedOut.chipPos).toBe(targetPos);
-    expect(timedOut.chipMoving).toBe(0);
-    expect(timedOut.state.view.x).toBe(16);
+    expect(timedOut.chipMoving).toBe(6);
+    expect(timedOut.state.view.x).toBe(10);
     expect(timedOut.state.view.y).toBe(8);
+  });
+
+  it("keeps a mid-step collision on the entrance instead of teleporting the explosion", () => {
+    const start = pos(4, 4);
+    const level = createLevel([
+      createCell(start, msCreatureTile(MS_TILE.Chip, MS_DIRECTION.east)),
+      createCell(start + 1, MS_TILE.Teleport),
+      createCell(start + 3, msCreatureTile(MS_TILE.Fireball, MS_DIRECTION.west)),
+      createCell(start - 2, MS_TILE.Teleport),
+    ], [start, start + 3]);
+    const waiting = advanceLynxTicks(createLynxInteractiveSession(createRequest(), level), 3);
+    const moving = advanceLynxInteractiveSession(waiting, MS_DIRECTION.east);
+    const collided = advanceLynxInteractiveSession(moving, 0);
+    expect(collided.endGameResult).toBe("failed");
+    expect(collided.chipPos).toBe(start + 1);
+    expect(collided.chipMoving).toBe(6);
+    expect(advanceLynxTicks(collided, 5).state.view).toEqual({ x: 34, y: 32 });
+  });
+
+  it("uses creature exits for a stationary timeout explosion until its last visible frame", () => {
+    const start = pos(5, 3);
+    const level = createLevel([
+      createCell(start, msCreatureTile(MS_TILE.Chip, MS_DIRECTION.south)),
+      ...[1, 3, 5, 7].map((x) => createCell(pos(x, 4), MS_TILE.Teleport)),
+      createCell(pos(1, 5), MS_TILE.ICChip),
+    ], [start]);
+    level.timeLimitTicks = 20;
+    const waiting = advanceLynxTicks(createLynxInteractiveSession(createRequest(), level), 16);
+    let session = advanceLynxTicks(waiting, 4, MS_DIRECTION.south);
+    expect(session.chipPos).toBe(pos(3, 4));
+    // The exit below x=1 is blocked to creatures. The original animation
+    // mark on x=3 does not prevent the explosion from looping back.
+    for (const x of [7, 5, 3, 7, 5, 3, 7, 5, 3, 7]) {
+      session = advanceLynxInteractiveSession(session, 0);
+      expect(session.endGameResult).toBe("failed");
+      expect(session.chipPos).toBe(pos(x, 4));
+      expect(session.state.soundEffects & (1 << LYNX_SOUND.Teleporting)).toBe(0);
+    }
+    expect(session.endGameAnimationFrame).toBe(0);
+    const hidden = advanceLynxInteractiveSession(session, 0);
+    expect(hidden.endGameAnimationFrame).toBeNull();
+    expect(hidden.chipPos).toBe(session.chipPos);
   });
 
   it("rewinds creature death animations to their source tile on a mid-step collision with Chip", () => {
