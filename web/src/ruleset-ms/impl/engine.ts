@@ -6252,10 +6252,17 @@ function advanceMsTick(
   input: GameRuntimeCommand,
   debugRecorder: TurnDebugPhaseRecorder<GameDebugPhaseSnapshot> | null = null,
   causalEventOptions?: MsCausalEventOptions,
+  latchedCursor?: number,
 ): MsAdvanceTickResult {
   const stopped = stopAtClockLimit(state.engine, MS_TICKS_PER_SECOND);
   if (stopped) return { state: { ...state, engine: stopped }, recordedReplayMove: null };
-  const runtime = createMsAdvanceTickRuntime(state, input, debugRecorder);
+  // Legacy doturn checks for exhaustion before latching this turn's input.
+  // Consuming the last move can only expire a replay on a subsequent turn.
+  const { replay } = state.engine;
+  const latchedState = latchedCursor === undefined || latchedCursor === replay.cursor
+    ? state
+    : { ...state, engine: { ...state.engine, replay: { ...replay, cursor: latchedCursor } } };
+  const runtime = createMsAdvanceTickRuntime(latchedState, input, debugRecorder);
   const detachCausalWriter = attachMsNativeCausalWriter(
     runtime.internal,
     runtime.nextTick,
@@ -6264,9 +6271,9 @@ function advanceMsTick(
   try {
 
   if (
-    runtime.state.engine.replay.cursor >= 0 &&
-    runtime.state.engine.replay.cursor >= runtime.state.engine.replay.moveCount &&
-    runtime.nextTick + runtime.state.engine.timer.timeOffset - 1 > runtime.state.engine.replay.bestTimeTicks
+    replay.cursor >= 0 &&
+    replay.cursor >= replay.moveCount &&
+    runtime.nextTick + runtime.state.engine.timer.timeOffset - 1 > replay.bestTimeTicks
   ) {
     runtime.internal.replayDeadlineFailed = true;
     const z = runtime.internal.chipZ ?? 1;
@@ -6454,17 +6461,11 @@ export function runMsReplayTrace(
     const replayTick = plannedReplayInput(replayPlan, tick);
     replayPlan = replayTick.plan;
     state = advanceMsTick(
-      {
-        engine: {
-          ...state.engine,
-          replay: {
-            ...state.engine.replay,
-            cursor: replayPlan.cursor,
-          },
-        },
-        internal: state.internal,
-      },
+      state,
       replayTick.input,
+      null,
+      undefined,
+      replayPlan.cursor,
     ).state;
     steps.push(engineStateToSnapshot(state.engine, "tick", replayTick.input));
     if (state.engine.status !== "playing") {
@@ -6525,18 +6526,11 @@ export function runMsReplayTraceDebugWindow(
     const capture = includeStep(tick);
     stepCount += 1;
     state = advanceMsTick(
-      {
-        engine: {
-          ...state.engine,
-          replay: {
-            ...state.engine.replay,
-            cursor: replayPlan.cursor,
-          },
-        },
-        internal: state.internal,
-      },
+      state,
       replayTick.input,
       capture ? createArrayTurnDebugPhaseRecorder(phases) : null,
+      undefined,
+      replayPlan.cursor,
     ).state;
     if (capture) {
       steps.push({
@@ -6614,23 +6608,7 @@ export function advanceMsInteractiveSession(
     replayPlan = replayTick.plan;
     input = replayTick.input;
   }
-  const advanceResult = advanceMsTick(
-    replayPlan
-      ? {
-          engine: {
-            ...session.state.engine,
-            replay: {
-              ...session.state.engine.replay,
-              cursor: replayPlan.cursor,
-            },
-          },
-          internal: session.state.internal,
-        }
-      : session.state,
-    input,
-    null,
-    causalEventOptions,
-  );
+  const advanceResult = advanceMsTick(session.state, input, null, causalEventOptions, replayPlan?.cursor);
   const nextState = advanceResult.state;
 
   return {
