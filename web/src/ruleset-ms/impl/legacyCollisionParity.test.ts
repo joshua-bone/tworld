@@ -47,7 +47,7 @@ describe("MS legacy stacked occupancy", () => {
     expect(session.state.internal.chipPos).toBe(landing + 32);
   });
 
-  it.each([T.Block_Static, T.Key_Red])("pushes a static block under tile %i as a single block", (tile) => {
+  it.each([T.Block_Static, T.Key_Red, msCreatureTile(T.Ball, D.west)])("pushes a static block under tile %i as a single block", (tile) => {
     const cells = createEmptyCells();
     const start = pos(4, 4);
     cells[start] = createCell(start, msCreatureTile(T.Chip, D.east));
@@ -58,6 +58,23 @@ describe("MS legacy stacked occupancy", () => {
     expect(next.state.engine.map.cells[start + 1]!.bottom.id).toBe(T.Empty);
     expect(next.state.engine.map.cells[start + 2]!.top.id).toBe(T.Block_Static);
     expect(next.state.engine.inventory.keys[0]).toBe(0);
+  });
+
+  it.each([T.Key_Red, msCreatureTile(T.Ball, D.west)])("reveals the blocked push beneath tile %i", (cover) => {
+    const cells = createEmptyCells();
+    const start = pos(4, 4);
+    cells[start] = createCell(start, msCreatureTile(T.Chip, D.east));
+    cells[start + 1] = createCell(start + 1, cover, T.Block_Static);
+    cells[start + 2] = createCell(start + 2, msCreatureTile(T.Ball, D.north));
+    const level = createLevel({ cells, creaturePositions: [] });
+    let session = createMsInteractiveSession(createRequest(), level);
+    for (let tick = 0; tick <= 4; tick++) {
+      session = advanceMsInteractiveSession(session, tick % 4 === 0 ? D.east : D.none);
+      expect(session.state.internal.chipStatus).toBe("okay");
+      expect(session.state.internal.chipPos).toBe(start);
+      expect(session.state.engine.map.cells[start + 1]!.top.id).toBe(T.Block_Static);
+      expect(session.state.engine.map.cells[start + 1]!.bottom.id).toBe(T.Empty);
+    }
   });
 
   it("starts Chip beneath a listed creature when there is no exposed player", () => {

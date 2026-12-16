@@ -2519,9 +2519,9 @@ function canMoveChip(
   if (applyMsBlockedChipEnterEffect(cells, to, exposeWalls)) {
     return false;
   }
-  const pickupOverBlock = floor === MS_TILE.Block_Static &&
-    (msTileHasTag(cells[to]!.top.id, "key") || msTileHasTag(cells[to]!.top.id, "boots"));
-  if (targetOccupancy.kind === "static-block" || pickupOverBlock) {
+  // Legacy canmakemove tests floorat before resolving a collision. A
+  // monster can cover a pushable block just as a key or pair of boots can.
+  if (targetOccupancy.kind === "static-block" || floor === MS_TILE.Block_Static) {
     if (!pushBlock(cells, internal, to, dir, teleportPush, deferButtons, occupiedOriginPos)) {
       return false;
     }
@@ -3076,10 +3076,15 @@ function pushBlock(
   }
   // Ordinary MS pushes collapse a stack before testing the push. Teleport
   // probes preserve the lower block for the subsequent forced movement.
+  const coveredBlock = cells[pos]!.bottom.id === MS_TILE.Block_Static && msIsOverlayFloorTile(cells[pos]!.top.id);
   if (!teleportPush && cells[pos]!.bottom.id === MS_TILE.Block_Static && cells[pos]!.top.id !== MS_TILE.IceBlock_Static) {
     cells[pos]!.bottom.id = MS_TILE.Empty;
   }
   const moveResult = moveBlockOnce(cells, internal, pos, dir, deferButtons, false, occupiedOriginPos);
+  if (coveredBlock && !movementDidSucceed(moveResult)) {
+    // On a blocked attempt startmovement redraws the block in its source cell.
+    cells[pos]!.top.id = MS_TILE.Block_Static;
+  }
   if (!movementDidSucceed(moveResult) && trackedBlock && !trackedBlock.hidden && !teleportPush) {
     const standingFloor = bottomTileIdOr(cells, pos, MS_TILE.Empty);
     if (!isMsTrapSpecialFloor(standingFloor) && !isMsClonerSpecialFloor(standingFloor) && trackedBlock.floorMovement === "none") {
