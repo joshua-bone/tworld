@@ -2897,10 +2897,9 @@ function claimedLynxChipTeleportExitIsValid(
         return true;
       }
     }
-    return (
-      runtimeActor === null ||
-      (canLynxExitTile(state, target.tileId, runtimeActor.id, dir, false) && canLynxChipEnterCell(state, exitPos, dir))
-    );
+    // Legacy probes Chip entering the exit square. An occupying creature
+    // can move in another direction before Chip takes the forced step.
+    return runtimeActor === null || canLynxChipEnterCell(state, exitPos, dir);
   }
   if (block.hidden || block.moving > 0 || (block.deferPush && !lynxChipRuntime(state).chipTeleported)) {
     return false;
