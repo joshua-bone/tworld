@@ -2382,6 +2382,30 @@ describe("runLynxInputTrace", () => {
     expect(second?.blocks.some((block) => block.position.pos === 67)).toBe(true);
   });
 
+  it.each([
+    { targets: [4, 5], result: "failed", x: 4, moving: 0 },
+    { targets: [4], result: "failed", x: 4, moving: 0 },
+    { targets: [5, 4], result: null, x: 5, moving: 4 },
+  ])("checks collisions when the balls release traps in order $targets", ({ targets, result, x, moving }) => {
+    // In the C engine the first ball swaps slots with Chip, so the left
+    // button is processed first. Both balls land on tick 3.
+    const level = createLevel([
+      ...targets.flatMap((_, i) => [
+        createCell(pos(4 + i, 1), msCreatureTile(MS_TILE.Ball, MS_DIRECTION.south)),
+        createCell(pos(4 + i, 2), MS_TILE.Button_Brown),
+      ]),
+      createCell(pos(4, 5), msCreatureTile(MS_TILE.Chip, MS_DIRECTION.east), MS_TILE.Beartrap),
+      createCell(pos(5, 5), msCreatureTile(MS_TILE.Bug, MS_DIRECTION.south), MS_TILE.Beartrap),
+    ], undefined, {
+      traps: targets.map((target, i) => ({ from: pos(4 + i, 2), to: pos(target, 5) })),
+    });
+
+    const session = advanceLynxTicks(createLynxInteractiveSession(createRequest(), level), 4, MS_DIRECTION.east);
+    expect(session.endGameResult).toBe(result);
+    expect(session.chipPos).toBe(pos(x, 5));
+    expect(session.chipMoving).toBe(moving);
+  });
+
   it("lets Chip push a block out of a held-open beartrap", () => {
     const buttonPos = 34;
     const trapPos = 65;
