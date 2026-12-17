@@ -2259,9 +2259,8 @@ function probeLynxChipMoveDirection(
         chipTeleported && lynxTeleportExitCollisionAllowsEntry(state, target, interaction),
       canPushBlock: (block, probeDir) => {
         if (block.hidden || block.moving > 0 || (block.deferPush && !chipTeleported)) return false;
-        // choosechipmove probes both diagonal legs before springtrap releases the block.
-        // A held button may free it for straight movement later in the tick.
-        const allowRelease = mode === "direct" || block.id !== MS_TILE.Block;
+        // Only the button holder can release a standard trapped block.
+        const allowRelease = block.id !== MS_TILE.Block;
         const canPush = canLynxRuntimeActorStartMovement(
           state,
           level,
@@ -2270,9 +2269,9 @@ function probeLynxChipMoveDirection(
           probeDir,
           allowRelease && isLynxHeldOpenTrapBlock(state, level, actors, block),
         );
-        // canpushblock turns a stationary block even on a failed diagonal leg.
-        // On a trap this direction determines the next release.
-        if (mode === "attempt" && !canPush && block.id === MS_TILE.Block) block.dir = probeDir;
+        // canpushblock sets the facing even when the path is currently blocked.
+        // The button holder can attempt that direction later in this tick.
+        if (mode !== "probe" && !canPush && block.id === MS_TILE.Block) block.dir = probeDir;
         return canPush;
       },
     },
@@ -3827,7 +3826,9 @@ function tryPushLynxBlock(
 
   const wasHidden = block.hidden;
   const wasDormant = block.dormant;
-  const heldOpenTrapRelease = isLynxHeldOpenTrapBlock(state, level, actors, block);
+  // In legacy Lynx the button holder already attempted the release on its turn.
+  // Chip can turn a trapped block, but can't retry that release after a later actor moves.
+  const heldOpenTrapRelease = block.id !== MS_TILE.Block && isLynxHeldOpenTrapBlock(state, level, actors, block);
   block.hidden = false;
   block.dormant = false;
   if (

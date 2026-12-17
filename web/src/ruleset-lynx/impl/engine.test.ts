@@ -2354,6 +2354,34 @@ describe("runLynxInputTrace", () => {
     expect(final?.blocks.find((block) => block.position.pos === landing)?.moving).toBe(6);
   });
 
+  it.each([
+    { button: 98, firstPosition: 65 },
+    { button: 34, firstPosition: 66 },
+  ])("resolves the held trap at the button actor's turn at $button", ({ button, firstPosition }) => {
+    const trace = runLynxInputTraceDebug(
+      { seriesFile: "intro-lynx.dac", levelNumber: 1, ruleset: "Lynx" },
+      createLevel(
+        [
+          createCell(65, msCreatureTile(MS_TILE.Chip, MS_DIRECTION.east), MS_TILE.Empty),
+          createCell(66, MS_TILE.Block_Static, MS_TILE.Beartrap),
+          createCell(67, msCreatureTile(MS_TILE.Ball, MS_DIRECTION.south), MS_TILE.Empty),
+          createCell(99, MS_TILE.Empty, MS_TILE.Empty),
+          createCell(button === 98 ? 34 : 98, MS_TILE.Wall),
+          createCell(button, MS_TILE.Block_Static, MS_TILE.Button_Brown),
+        ],
+        undefined,
+        { traps: [{ from: button, to: 66 }] },
+      ),
+      [0, 1].map((tick) => ({ tick, inputCode: MS_DIRECTION.east, inputName: "east" as const })),
+      2,
+    );
+
+    const [first, second] = trace.steps.map((step) => step.phases.find((phase) => phase.phase === "final"));
+    expect(first?.blocks.some((block) => block.position.pos === firstPosition + 1)).toBe(true);
+    expect(second?.activeCreatures[0]?.position.pos).toBe(66);
+    expect(second?.blocks.some((block) => block.position.pos === 67)).toBe(true);
+  });
+
   it("lets Chip push a block out of a held-open beartrap", () => {
     const buttonPos = 34;
     const trapPos = 65;
