@@ -1995,6 +1995,12 @@ function createLynxTrapReleaseContext(
     addCantMove: () => {
       addLynxCantMove(state);
     },
+    resolveEntryCollision: (targetPos: number, dir: number) => {
+      const collision = resolveLynxChipCollision(
+        state, actors, [], null, null, targetPos, dir, 8, "planar", null, null, null, null,
+      );
+      return collision.endGameResult === "failed" ? collision : null;
+    },
     findTargetBlock: (targetPos: number) => {
       const target = queryLynxOccupancyOnLayer(state, actors, targetPos);
       return (
@@ -3962,7 +3968,11 @@ function springLynxHeldBrownButton(
 
   const trapPos = findLynxTrapTarget(level, buttonPos, activeLynxLayerZ(state));
   springLynxTrap(state, level, actors, buttonPos);
-  if (trapPos === nextChipPos && isLynxTrapSpecialFloor(topTileIdOr(state.map.cells, nextChipPos, MS_TILE.Empty))) {
+  if (
+    nextEndGameTicksElapsed === null &&
+    trapPos === nextChipPos &&
+    isLynxTrapSpecialFloor(topTileIdOr(state.map.cells, nextChipPos, MS_TILE.Empty))
+  ) {
     if (isDirectionalInput(replayInputCode) && nextChipMoving <= 0) {
       deferredChipInputCode = resolveLynxChipInputForCurrentState(
         state,

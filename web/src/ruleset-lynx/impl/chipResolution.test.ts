@@ -47,6 +47,7 @@ function createTrapReleaseContext(overrides: Partial<LynxTrapReleaseContext> = {
     markTrapReleaseCantMove: () => {},
     addCantMove: () => {},
     findTargetBlock: () => false,
+    resolveEntryCollision: () => null,
     probeTargetCell: () => ({ status: "blocked" }),
     targetCellAllowsPush: () => false,
     targetCellAllowsEntry: () => false,

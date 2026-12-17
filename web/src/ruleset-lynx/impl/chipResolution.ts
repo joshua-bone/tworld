@@ -39,6 +39,7 @@ export interface LynxTrapReleaseContext {
   markTrapReleaseCantMove(): void;
   addCantMove(): void;
   findTargetBlock(targetPos: number): boolean;
+  resolveEntryCollision(targetPos: number, dir: number): (LynxEndGameState & { chipPos: number }) | null;
   probeTargetCell(targetPos: number, dir: number, claimedCell: boolean): LynxTrapReleaseProbe;
   targetCellAllowsPush(probe: LynxTrapReleaseProbe): boolean;
   targetCellAllowsEntry(probe: LynxTrapReleaseProbe): boolean;
@@ -225,6 +226,10 @@ export function advanceLynxChipTrapRelease(
     }
 
     context.settlePrimedToolDrop(chipPos, context.activeLayerZ());
+    // Native startmovement checks the destination before continuemovement.
+    // A later button may otherwise release the occupant in this same tick.
+    const collision = endGameTicksElapsed === null ? context.resolveEntryCollision(targetPos, chipDir) : null;
+    if (collision) return { ...collision, chipDir, chipMoving: 0 };
     chipPos = targetPos;
     chipMoving = 8;
   }
