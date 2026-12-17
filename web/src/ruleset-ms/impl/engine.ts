@@ -3381,6 +3381,14 @@ function resetButtons(cells: EngineMapCell[]): void {
   }
 }
 
+function redrawTurnedCreature(cells: EngineMapCell[], creature: MsTrackedCreature): void {
+  // Legacy updatecreature writes the final facing even when a stacked tank
+  // has already moved off this cell and exposed the floor underneath.
+  if (!creature.hidden) {
+    cells[creature.pos]!.top = { id: msCreatureTile(creature.id, creature.dir), state: 0 };
+  }
+}
+
 function updateCreatureTile(cells: EngineMapCell[], creature: MsTrackedCreature): void {
   updateCreatureTileWithForce(cells, creature, false);
 }
@@ -4532,6 +4540,7 @@ function chooseCreatureDirection(
       const next = (candidate as MsTrackedCreature).plannedPath?.[1];
       return next?.wait ? MS_DIRECTION.none : next?.dir ?? MS_DIRECTION.none;
     },
+    redrawTurnedCreature: (candidate) => redrawTurnedCreature(cells, candidate as MsTrackedCreature),
     updateCreatureTile: (candidate) => updateCreatureTile(cells, candidate as MsTrackedCreature),
     randomize3: (array) => randomp3(internal, array),
     randomize4: (array) => randomp4(internal, array),
@@ -5901,7 +5910,7 @@ function runMsInitialHousekeepingPhase(runtime: MsAdvanceTickRuntime): number {
       if (creature.turning) {
         creature.turning = false;
         creature.hasMoved = false;
-        updateCreatureTile(msAdvanceTickCellsForZ(runtime, creature.z ?? 1), creature);
+        redrawTurnedCreature(msAdvanceTickCellsForZ(runtime, creature.z ?? 1), creature);
       }
     }
     runtime.internal.chipWait += 1;

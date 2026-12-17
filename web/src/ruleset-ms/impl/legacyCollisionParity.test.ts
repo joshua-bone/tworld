@@ -230,6 +230,25 @@ describe("MS creature movement parity", () => {
     expect(session.state.engine.map.cells[source]!.top.id).toBe(msCreatureTile(T.Ball, D.east));
   });
 
+  it("redraws a turning duplicate tank before the force floor tries to return its neighbor", () => {
+    const cells = createEmptyCells();
+    const ball = pos(2, 4);
+    const source = pos(5, 6);
+    cells[pos(1, 1)] = createCell(pos(1, 1), msCreatureTile(T.Chip, D.south));
+    cells[ball] = createCell(ball, msCreatureTile(T.Ball, D.east));
+    cells[ball + 1] = createCell(ball + 1, T.Button_Blue);
+    cells[source] = createCell(source, msCreatureTile(T.Tank, D.west));
+    cells[source + 1] = createCell(source + 1, T.Slide_West);
+    const level = createLevel({ cells, creaturePositions: [ball, source, source] });
+    let session = createMsInteractiveSession(createRequest(), level);
+    for (let tick = 0; tick <= 4; tick++) session = advanceMsInteractiveSession(session, D.none);
+
+    // Legacy MS redraws the second tank on the vacated cell during move selection.
+    expect(session.state.internal.creatures[1]).toMatchObject({ pos: source + 1, dir: D.east });
+    expect(session.state.internal.creatures[2]).toMatchObject({ pos: source, dir: D.east, hasMoved: true });
+    expect(session.state.engine.map.cells[source]!.top.id).toBe(msCreatureTile(T.Tank, D.east));
+  });
+
   it("keeps the sliding flag on a tank requeued after an ice reversal", () => {
     const cells = createEmptyCells();
     const source = pos(5, 4);
