@@ -31,6 +31,7 @@ export interface MsCreatureControllerContext {
   setControllerDir(dir: number): void;
   canMove(creature: MsCreatureControllerCreature, dir: number): boolean;
   plannedDirection?(creature: MsCreatureControllerCreature): number;
+  redrawTurnedCreature(creature: MsCreatureControllerCreature): void;
   updateCreatureTile(creature: MsCreatureControllerCreature): void;
   randomize3(array: number[]): void;
   randomize4(array: number[]): void;
@@ -103,7 +104,7 @@ function resetTurningCreature(
 
   creature.turning = false;
   creature.hasMoved = false;
-  context.updateCreatureTile(creature);
+  context.redrawTurnedCreature(creature);
 }
 
 function teethDirections(chipPos: number, creaturePos: number): number[] {

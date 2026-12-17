@@ -34,6 +34,7 @@ function createContext(overrides: Partial<MsCreatureControllerContext> = {}): Ms
       controllerDir = dir;
     },
     canMove: () => false,
+    redrawTurnedCreature: () => {},
     updateCreatureTile: () => {},
     randomize3: () => {},
     randomize4: () => {},
