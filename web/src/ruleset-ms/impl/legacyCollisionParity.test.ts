@@ -111,6 +111,38 @@ describe("MS clone button timing", () => {
     expect(session.state.engine.status).toBe(tile === T.Exit ? "completed" : "failed");
   });
 
+  it.each([
+    [msCreatureTile(T.Block, D.north), true, T.Block_Static],
+    [msCreatureTile(T.Block, D.north), false, msCreatureTile(T.Block, D.north)],
+    [T.Empty, true, T.Empty],
+    [T.CloneMachine, true, msCreatureTile(T.Block, D.east)],
+  ] as const)("looks up the departing block during red button activation (under %i, linked %s)", (under, linked, expected) => {
+    const cells = createEmptyCells();
+    const start = pos(4, 4);
+    const source = pos(6, 5);
+    cells[start] = createCell(start, msCreatureTile(T.Chip, D.east));
+    cells[start + 1] = createCell(start + 1, T.Button_Red);
+    cells[start + 3] = createCell(start + 3, T.Wall);
+    cells[pos(6, 3)] = createCell(pos(6, 3), T.Exit);
+    cells[source] = createCell(source, msCreatureTile(T.Block, D.east), under);
+    cells[source + 1] = createCell(source + 1, T.Button_Red);
+    const cloners = [{ from: start + 1, to: source }];
+    if (linked) cloners.push({ from: source + 1, to: source });
+    let session = createMsInteractiveSession(createRequest(), createLevel({ cells, cloners }));
+    session = advanceMsInteractiveSession(session, D.east);
+    const board = session.state.engine.map.cells;
+    expect(board[source]!.top.id).toBe(expected);
+    expect(board[source + 1]!.top.id).toBe(T.Block_Static);
+    expect(board[start + 2]!.top.id).toBe(T.Empty);
+    expect(session.state.internal.blocks.filter((block) => !block.hidden)).toMatchObject([
+      { pos: source + 1, dir: D.east },
+    ]);
+    for (let tick = 1; tick <= 8; tick++) {
+      session = advanceMsInteractiveSession(session, tick === 4 ? D.east : tick === 8 ? D.north : D.none);
+    }
+    expect(session.state.engine.status).toBe("completed");
+  });
+
   it("awakens a dormant monster at a red-button link without requiring a machine", () => {
     const cells = createEmptyCells();
     const start = pos(4, 4);
