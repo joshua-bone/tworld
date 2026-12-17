@@ -2953,8 +2953,14 @@ function attemptMsTrackedBlockMove(
   }
 
   const block = trackedBlock;
-  block.pos = landingPos;
   block.dir = dir;
+  // Legacy endmovement draws the landing tile, but lookupblock still finds
+  // the mover at its source while buttons fire, including nested red links.
+  const landedButtonFloor = targetCreatureId !== MS_TILE.Empty ? targetBottom : targetTop;
+  const soundEffects = resolveDeferredOrImmediateButtonLandingEffects(
+    cells, internal, landingPos, landedButtonFloor, deferButtons, null, blockZ,
+  );
+  block.pos = landingPos;
   updateBlockReleaseAfterMove(cells, internal, block, pos, targetTop, landingPos);
   const previousFloorMovement = block.floorMovement;
   const previousSliding = block.sliding;
@@ -2969,10 +2975,6 @@ function attemptMsTrackedBlockMove(
   if (previousFloorMovement === "none" && block.floorMovement !== "none") {
     internal.controllerDir = block.floorMovementDir;
   }
-  const landedButtonFloor = targetCreatureId !== MS_TILE.Empty ? targetBottom : targetTop;
-  const soundEffects = resolveDeferredOrImmediateButtonLandingEffects(
-    cells, internal, landingPos, landedButtonFloor, deferButtons, null, blockZ,
-  );
 
   recordMsNativeCausalEvent(internal, {
     kind: "move-completed",
@@ -3202,10 +3204,25 @@ function resolveButtonFloorEffects(
           buttonPos: activationButtonPos,
           buttonZ: activationButtonZ,
           moveBlockSource: (sourcePos, sourceDir, sourceIsCloneMachine) => {
+            const block = findVisibleTrackedBlock(internal, sourcePos, activationButtonZ);
+            const dir = block?.dir ?? sourceDir;
+            if (dir === MS_DIRECTION.none) return;
             if (sourceIsCloneMachine) {
-              advanceCloneMachineBlock(cells, internal, sourcePos, sourceDir);
-            } else {
-              moveBlockOnce(cells, internal, sourcePos, sourceDir, false, false);
+              advanceCloneMachineBlock(cells, internal, sourcePos, dir);
+              return;
+            }
+            const slipping = block && block.floorMovement !== "none";
+            const result = moveBlockOnce(cells, internal, sourcePos, dir, false, false);
+            // A failed startmovement redraws an ordinary block at the source,
+            // even if popping the top tile just exposed another direction.
+            const source = cells[sourcePos]!;
+            if (
+              !movementDidSucceed(result) &&
+              msCreatureId(source.top.id) === MS_TILE.Block &&
+              !isMsTrapSpecialFloor(source.bottom.id) &&
+              !slipping
+            ) {
+              source.top.id = MS_TILE.Block_Static;
             }
           },
           canCloneCreatureMove: (sourcePos, sourceId, sourceDir) =>
